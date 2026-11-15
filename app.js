@@ -1937,12 +1937,18 @@ window.App = (function () {
       });
 
     } else if (activeModule === 'annual-leave') {
-      filename = `365메디스타약국_연차대장.csv`;
-      rows.push(['365메디스타약국 연차 유급휴가 대장 (근로기준법 제60조)']);
-      rows.push(['성명', '직무', '입사일자', '법정 총 연차일수', '사용 연차일수', '잔여 연차일수']);
-      employees.forEach(e => {
+      filename = `365메디스타약국_일반직원_연차대장.csv`;
+      rows.push(['365메디스타약국 일반직원 전용 연차 유급휴가 대장 (근로기준법 제60조 / 약사·예비인력 제외)']);
+      rows.push(['성명', '직무', '상세직책', '입사일자', '법정 총 연차일수', '사용 연차일수', '잔여 연차일수']);
+      employees.filter(e => {
+        if (!e) return false;
+        const role = String(e.role || '').trim();
+        const pos = String(e.position || '').trim();
+        if (role.includes('약국장') || role.includes('약사') || role.includes('예비') || pos.includes('약사') || e.payType === 'HOURLY' || e.payType === 'DIRECTOR' || e.name === '문성도') return false;
+        return role === '일반직원';
+      }).forEach(e => {
         const calc = window.LaborCalculator.calculateStatutoryLeave(e.joinDate);
-        rows.push([e.name, e.role, e.joinDate, calc.totalGranted, e.usedLeave || 0, (calc.totalGranted - (e.usedLeave || 0))]);
+        rows.push([e.name, e.role, e.position || '', e.joinDate, calc.totalGranted, e.usedLeave || 0, (calc.totalGranted - (e.usedLeave || 0))]);
       });
 
       rows.push([]);

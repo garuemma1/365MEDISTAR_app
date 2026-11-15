@@ -19,10 +19,44 @@ window.AnnualLeaveModule = (function () {
 
     const data = window.SheetsSync.getData();
     const employees = data.employees || [];
-    const leaveRequests = data.leaveRequests || [];
+    const rawLeaveRequests = data.leaveRequests || [];
 
-    // 약국장(문성도) 제외 연차 대상 직원 전용 필터링
-    const targetEmployees = employees.filter(e => !e.role.includes('약국장') && e.name !== '문성도');
+    // 🌴 연차대장 대상 필터링: 주 40시간 교대근무 월급제 '일반직원' 전용
+    // - 근무약사: 「근무약사 표준 근로계약서(인트라넷 자율협의 변동형)」 제3조·제6조에 의거 가산형 시급제(기본시급+주휴20%+연차선지급6.58%) 적용으로 제외
+    // - 약국장 및 예비인력: 모두 제외
+    const isRegularStaff = (e) => {
+      if (!e) return false;
+      const role = String(e.role || '').trim();
+      const pos = String(e.position || '').trim();
+      if (
+        role.includes('약국장') ||
+        role.includes('약사') ||
+        role.includes('예비') ||
+        pos.includes('약사') ||
+        e.payType === 'HOURLY' ||
+        e.payType === 'DIRECTOR' ||
+        e.name === '문성도'
+      ) {
+        return false;
+      }
+      return role === '일반직원';
+    };
+
+    const targetEmployees = employees.filter(isRegularStaff);
+    const targetEmpIds = new Set(targetEmployees.map(e => e.id));
+    const targetEmpNames = new Set(targetEmployees.map(e => e.name));
+
+    // 연차 신청 내역도 일반직원 대상 건만 필터링
+    const leaveRequests = rawLeaveRequests.filter(r => {
+      if (!r) return false;
+      if (targetEmpIds.has(r.empId) || targetEmpNames.has(r.empName)) return true;
+      const rRole = String(r.role || '').trim();
+      if (rRole.includes('약국장') || rRole.includes('약사') || rRole.includes('예비')) return false;
+      return rRole === '일반직원';
+    });
+
+    const isCurrUserRegularStaff = isRegularStaff(currUser);
+    const canApplyLeave = isDirector || isCurrUserRegularStaff;
 
     // 약국장용 전체 대장 집계
     const totalGrantedSum = targetEmployees.reduce((sum, e) => {
@@ -46,10 +80,14 @@ window.AnnualLeaveModule = (function () {
     const pendingRequests = leaveRequests.filter(r => r.status === 'PENDING').sort((a, b) => getLeaveMs(b) - getLeaveMs(a));
     const myLeaveRequests = (currUser ? leaveRequests.filter(r => r.empId === currUser.id) : []).sort((a, b) => getLeaveMs(b) - getLeaveMs(a));
 
-    // 👤 일반 직원용 본인 연차 개인 집계
-    const myEmp = targetEmployees.find(e => e.id === (currUser ? currUser.id : '')) || currUser || targetEmployees[0];
-    const myCalc = myEmp && myEmp.joinDate ? window.LaborCalculator.calculateStatutoryLeave(myEmp.joinDate) : { totalGranted: 15, tenureText: '1년차', description: '기본 15일 부여' };
-    const myUsed = myEmp ? (myEmp.usedLeave || 0) : 0;
+    // 👤 일반 직원용 본인 연차 개인 집계 (약사/예비인력은 대상 아님)
+    const myEmp = isCurrUserRegularStaff
+      ? (targetEmployees.find(e => e.id === (currUser ? currUser.id : '')) || currUser)
+      : (targetEmployees[0] || null);
+    const myCalc = (isCurrUserRegularStaff && myEmp && myEmp.joinDate)
+      ? window.LaborCalculator.calculateStatutoryLeave(myEmp.joinDate)
+      : { totalGranted: 0, tenureText: '해당없음 (시급제/예비)', description: '일반직원(월급제) 전용 연차대장' };
+    const myUsed = (isCurrUserRegularStaff && myEmp) ? (myEmp.usedLeave || 0) : 0;
     const myRemaining = Math.max(0, (myCalc.totalGranted || 0) - myUsed);
     const myPendingCount = myLeaveRequests.filter(r => r.status === 'PENDING').length;
 
@@ -59,21 +97,46 @@ window.AnnualLeaveModule = (function () {
       <div class="module-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
           <h2 style="font-size:24px; font-weight:800; color:#0f172a; margin-bottom:4px; letter-spacing:-0.5px;">
-            ${isDirector ? '🌴 365메디스타약국 법정 연차대장 & 인사승인 Center' : `🌴 ${currUser ? currUser.name : '직원'} 님의 연차 유급휴가 관리 센터`}
+            ${isDirector ? '🌴 365메디스타약국 일반직원 연차대장 & 인사승인 Center' : (isCurrUserRegularStaff ? `🌴 ${currUser ? currUser.name : '직원'} 님의 연차 유급휴가 관리 센터` : '🌴 365메디스타약국 일반직원 전용 연차대장 안내')}
           </h2>
           <p class="subtitle" style="color:#64748b; font-size:14px; margin:0;">
-            ${isDirector ? '근로기준법 제60조 입사일 기준 전 직원 법정 연차 산정 대장 및 <strong>약국장 원스톱 결재</strong>' : '근로기준법 제60조에 따른 본인 법정 연차 실시간 조회 및 유급휴가 온라인 간편 신청'}
+            ${isDirector
+              ? '일반직원 표준 근로계약서(주 40시간 월급제) 제7조·제9조 및 근로기준법 제60조 기준 <strong>일반직원 전용 연차 산정 대장</strong> (※ 시급제 약사·예비인력 제외)'
+              : (isCurrUserRegularStaff
+                ? '일반직원 표준 근로계약서 제7조·제9조에 따른 본인 법정 연차 실시간 조회 및 유급휴가(연차·반차·시간연차) 신청'
+                : '근무약사(연차수당 선지급 가산형 시급제) 및 예비인력은 본 연차대장 명단에서 제외됩니다.')}
           </p>
         </div>
-        <div class="header-actions">
-          <button type="button" 
-                  class="btn font-bold shadow-sm" 
-                  onclick="AnnualLeaveModule.toggleInlineLeaveForm()" 
-                  style="border-radius:14px; padding:11px 22px; font-size:15px; background:${showInlineLeaveForm ? '#334155' : 'linear-gradient(135deg, #059669 0%, #047857 100%)'}; color:#ffffff; border:none; box-shadow:0 4px 14px rgba(5,150,105,0.25); transition:all 0.2s;">
-            <i class="fas ${showInlineLeaveForm ? 'fa-times' : 'fa-edit'} me-1.5"></i> 🌴 연차유급휴가 신청서 (${showInlineLeaveForm ? '신청서 닫기 ▲' : '신청서 작성 ▼'})
-          </button>
-        </div>
+        ${canApplyLeave ? `
+          <div class="header-actions">
+            <button type="button" 
+                    class="btn font-bold shadow-sm" 
+                    onclick="AnnualLeaveModule.toggleInlineLeaveForm()" 
+                    style="border-radius:14px; padding:11px 22px; font-size:15px; background:${showInlineLeaveForm ? '#334155' : 'linear-gradient(135deg, #059669 0%, #047857 100%)'}; color:#ffffff; border:none; box-shadow:0 4px 14px rgba(5,150,105,0.25); transition:all 0.2s;">
+              <i class="fas ${showInlineLeaveForm ? 'fa-times' : 'fa-edit'} me-1.5"></i> 🌴 일반직원 연차신청서 (${showInlineLeaveForm ? '신청서 닫기 ▲' : '신청서 작성 ▼'})
+            </button>
+          </div>
+        ` : ''}
       </div>
+
+      ${(!isDirector && !isCurrUserRegularStaff) ? `
+        <div class="card mb-4 shadow-sm" style="border-radius:18px; border:2px solid #3b82f6; background:linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); padding:20px 24px;">
+          <div class="d-flex align-items-start gap-3">
+            <div style="width:44px; height:44px; min-width:44px; border-radius:12px; background:#dbeafe; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:20px;">
+              <i class="fas fa-file-contract"></i>
+            </div>
+            <div>
+              <h4 style="font-size:16px; font-weight:800; color:#1e3a8a; margin:0 0 6px 0;">
+                📌 근무약사(가산형 시급제) 및 예비인력 연차대장 제외 안내
+              </h4>
+              <p style="font-size:13.5px; color:#334155; line-height:1.6; margin:0;">
+                • <strong>근무약사</strong>는 「근무약사 표준 근로계약서(인트라넷 자율협의 변동형)」 <strong>제3조(변동형 교대근무제)</strong> 및 <strong>제6조(기본시급 100% + 법정 주휴수당 20.0% + 연차수당 선지급금 약 6.58% = 총 126.58% 가산형 시급제)</strong>에 따라 매월 실제 근로시간 비례로 시간당 단가에 연차수당 선지급금이 이미 포함되어 정산되며, 희망 휴무일(비번)은 <strong>[📅 월간 근무 스케줄]</strong> 탭에서 자율협의로 조율합니다.<br>
+                • 따라서 본 <strong>[🌴 연차대장]</strong> 탭은 <strong>주 40시간 교대근무(월급제) 일반직원 전용 명단</strong>으로만 운영됩니다. (약사 및 예비인력 제외)
+              </p>
+            </div>
+          </div>
+        </div>
+      ` : ''}
 
       <!-- 🌴 [단일 통합] 연차유급휴가 신청 인라인 폼 (팝업 중복 제거 및 럭셔리 반응형 핏) -->
       ${showInlineLeaveForm ? `
@@ -112,15 +175,18 @@ window.AnnualLeaveModule = (function () {
                 `}
               </div>
 
-              <!-- 2. 휴가 구분 -->
+              <!-- 2. 휴가 구분 (일반직원 근로계약서 제7조 제2항: 전일연차 / 반차 / 1시간 단위 시간연차 지원) -->
               <div class="col-md-6">
                 <label class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">
-                  <i class="fas fa-tag text-emerald me-1"></i> 휴가 구분
+                  <i class="fas fa-tag text-emerald me-1"></i> 휴가 구분 (1일 = 8시간 기준)
                 </label>
                 <select id="inline-leave-type" class="form-select font-bold" required style="border-radius:12px; padding:12px 16px; border:1.5px solid #cbd5e1; background:#ffffff; font-size:14.5px; color:#0f172a;">
-                  <option value="연차" selected>🌴 전일 연차 (1.0일 차감)</option>
-                  <option value="오전반차">🌅 오전 반차 (0.5일 차감)</option>
-                  <option value="오후반차">🌆 오후 반차 (0.5일 차감)</option>
+                  <option value="연차" selected>🌴 전일 연차 (1.0일 / 8시간 차감)</option>
+                  <option value="오전반차">🌅 오전 반차 (0.5일 / 4시간 차감)</option>
+                  <option value="오후반차">🌆 오후 반차 (0.5일 / 4시간 차감)</option>
+                  <option value="시간연차(1시간)">⏱️ 시간단위 연차 - 1시간 (0.125일 차감)</option>
+                  <option value="시간연차(2시간)">⏱️ 시간단위 연차 - 2시간 (0.25일 차감)</option>
+                  <option value="시간연차(3시간)">⏱️ 시간단위 연차 - 3시간 (0.375일 차감)</option>
                 </select>
               </div>
             </div>
@@ -165,11 +231,11 @@ window.AnnualLeaveModule = (function () {
           <!-- 👑 약국장 전용 KPI -->
           <div class="kpi-summary-card p-3" style="border-radius:16px; border:1.5px solid #cbd5e1; background:#ffffff; display:flex; flex-direction:column; justify-content:space-between;">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <span style="font-size:12px; font-weight:800; color:#475569;">연차 대상</span>
+              <span style="font-size:12px; font-weight:800; color:#475569;">연차 대상 (직원)</span>
               <div style="width:24px;height:24px;border-radius:6px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;font-size:12px;"><i class="fas fa-users"></i></div>
             </div>
             <div style="font-size:20px;font-weight:800;color:#0f172a;font-family:'Outfit',sans-serif;">${targetEmployees.length}<span style="font-size:12px;"> 명</span></div>
-            <div style="font-size:10.5px;color:#64748b;">약국장 제외</div>
+            <div style="font-size:10.5px;color:#64748b;">일반직원 전용 (약사·예비 제외)</div>
           </div>
           <div class="kpi-summary-card p-3" style="border-radius:16px; border:1.5px solid #bfdbfe; background:#eff6ff; display:flex; flex-direction:column; justify-content:space-between;">
             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -378,27 +444,35 @@ window.AnnualLeaveModule = (function () {
         </div>
       `}
 
-      <!-- 근로기준법 제60조 주요 규정 안내 럭셔리 카드 -->
+      <!-- 표준 근로계약서 및 근로기준법 제60조 주요 규정 안내 럭셔리 카드 -->
       <div class="labor-law-banner mb-5" style="border-radius:16px;">
         <div class="law-icon"><i class="fas fa-balance-scale"></i></div>
         <div class="law-text">
-          <strong>⚖️ 근로기준법 제60조(연차 유급휴가) 법정 산정 기준 요약 (근무약사 & 일반직원 대상)</strong>
+          <strong>⚖️ 365메디스타약국 연차유급휴가 운영 기준 (일반직원 표준 근로계약서 제7조·제9조 & 근로기준법 제60조)</strong>
           <ul>
-            <li><strong>1년 미만 근로자:</strong> 1개월 개근 시 1일 유급휴가 발생 (입사 후 1년간 최대 11일)</li>
-            <li><strong>1년 이상 근로자:</strong> 1년간 80% 이상 출근 시 15일 기본 유급휴가 부여</li>
-            <li><strong>2년 이상 근속자:</strong> 3년차부터 매 2년마다 1일 추가 가산 (15일 + Math.floor((근속년 - 1) / 2), 최대 25일 한도)</li>
+            <li><strong>연차대장 관리 대상 (일반직원 전용):</strong> 주 40시간(1일 8시간·주 5일 교대근무, 월 환산 209시간) 고정 월급제 <strong>일반직원</strong>만 본 연차대장 명단에 등재됩니다.</li>
+            <li><strong>근무약사 & 예비인력 제외 기준:</strong> 근무약사는 「근무약사 표준 근로계약서(인트라넷 자율협의 변동형)」 제3조·제6조에 따라 자율협의로 근무일·비번을 조율하며, 시간당 단가에 <strong>연차수당 선지급금(기본시급의 약 6.58%, 주휴 20% 포함 총 126.58%)</strong>이 가산되어 매월 정산되므로 제외됩니다. (예비인력 포함 제외)</li>
+            <li><strong>법정 부여 및 실사용 원칙 (제7조·제9조):</strong> 1년 미만 1개월 개근 시 1일(최대 11일), 1년 이상 80% 이상 출근 시 15일(3년 이상 매 2년마다 1일 가산)을 부여하며, <strong>전일 연차(1일)·반차(0.5일)·시간단위 연차(1시간=0.125일, 1일=8시간 기준)</strong>로 실제 유급휴가 사용을 원칙으로 합니다.</li>
           </ul>
         </div>
       </div>
 
       <!-- 👑 약국장에게만 통계 및 전체 산정 대장 노출 -->
       ${isDirector ? `
-        <!-- 1. 365메디스타약국 직원별 연차 유급휴가 산정 대장 -->
+        <!-- 1. 365메디스타약국 일반직원 연차 유급휴가 산정 대장 -->
         <div class="card-section mb-6" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:20px; padding:24px; box-shadow:0 4px 18px rgba(15,23,42,0.03);">
           <div class="section-title-bar mb-4 pb-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-              <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;"><i class="fas fa-list-alt text-primary me-2"></i>365메디스타약국 직원별 연차 유급휴가 산정 대장</h3>
-              <span class="text-muted" style="font-size:13px;">📜 근로기준법 제60조 및 취업규칙 제13조 전 직원 연차 관리 대장</span>
+              <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;"><i class="fas fa-list-alt text-primary me-2"></i>365메디스타약국 일반직원 연차 유급휴가 산정 대장 (약사·예비인력 제외)</h3>
+              <span class="text-muted" style="font-size:13px;">📜 일반직원 표준 근로계약서(주 40시간 교대근무·월급제) 제7조·제9조 및 취업규칙 제13조 기준</span>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <a href="assets/365메디스타약국_일반직원_표준근로계약서.pdf" download="365메디스타약국_일반직원_표준근로계약서.pdf" class="btn btn-sm btn-outline-success font-bold" style="border-radius:10px; padding:6px 12px; font-size:12px; text-decoration:none;">
+                <i class="fas fa-file-pdf me-1"></i> 일반직원 근로계약서 PDF
+              </a>
+              <a href="assets/365메디스타약국_근무약사_표준근로계약서.pdf" download="365메디스타약국_근무약사_표준근로계약서.pdf" class="btn btn-sm btn-outline-primary font-bold" style="border-radius:10px; padding:6px 12px; font-size:12px; text-decoration:none;">
+                <i class="fas fa-file-pdf me-1"></i> 근무약사 근로계약서 PDF
+              </a>
             </div>
           </div>
           <div class="table-responsive" style="border-radius:12px; overflow-x:auto; border:1px solid #e2e8f0;">
@@ -743,9 +817,23 @@ window.AnnualLeaveModule = (function () {
     const emps = window.SheetsSync.getEmployees() || [];
     const target = emps.find(emp => emp.id === empId) || window.SheetsSync.getCurrentUser();
 
+    if (target && (String(target.role || '').includes('약사') || String(target.role || '').includes('예비') || target.payType === 'HOURLY')) {
+      alert('⚠️ 본 연차대장은 주 40시간 월급제 일반직원 전용입니다.\n(시급제 근무약사 및 예비인력은 연차대장 신청 대상에서 제외됩니다.)');
+      return;
+    }
+
     const diffTime = new Date(endDate).getTime() - new Date(startDate).getTime();
     const diffDays = Math.round(diffTime / (1000 * 3600 * 24)) + 1;
-    const daysCount = type.includes('반차') ? 0.5 : (diffDays > 0 ? diffDays : 1.0);
+    let daysCount = diffDays > 0 ? diffDays : 1.0;
+    if (type.includes('반차')) {
+      daysCount = 0.5;
+    } else if (type.includes('1시간')) {
+      daysCount = 0.125;
+    } else if (type.includes('2시간')) {
+      daysCount = 0.25;
+    } else if (type.includes('3시간')) {
+      daysCount = 0.375;
+    }
 
     const data = window.SheetsSync.getData();
     const leaveRequests = data.leaveRequests || [];

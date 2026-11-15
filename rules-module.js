@@ -21,12 +21,18 @@ window.RulesModule = (function () {
           <h2>📜 365메디스타약국 취업규칙 (인사·복무 규정)</h2>
           <p class="subtitle">${rulesData.subtitle || '상시 5인 이상 사업장 및 직종별(일반직원·근무약사) 표준 근로계약서 연동 개정판'} | 시행일: ${rulesData.effectiveDate}</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
           <a href="assets/365메디스타약국_취업규칙_최신개정판.pdf" download="365메디스타약국_취업규칙_최신개정판.pdf" class="btn btn-primary" style="text-decoration:none;">
-            <i class="fas fa-file-pdf"></i> 원본 PDF 다운로드
+            <i class="fas fa-file-pdf"></i> 취업규칙 PDF
+          </a>
+          <a href="assets/365메디스타약국_일반직원_표준근로계약서.pdf" download="365메디스타약국_일반직원_표준근로계약서.pdf" class="btn btn-outline" style="text-decoration:none;">
+            <i class="fas fa-file-contract"></i> 일반직원 근로계약서 PDF
+          </a>
+          <a href="assets/365메디스타약국_근무약사_표준근로계약서.pdf" download="365메디스타약국_근무약사_표준근로계약서.pdf" class="btn btn-outline" style="text-decoration:none;">
+            <i class="fas fa-user-md"></i> 근무약사 근로계약서 PDF
           </a>
           <button class="btn btn-outline" onclick="window.print()">
-            <i class="fas fa-print"></i> 취업규칙 인쇄/저장
+            <i class="fas fa-print"></i> 인쇄/저장
           </button>
         </div>
       </div>
