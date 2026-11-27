@@ -1,10 +1,20 @@
 {
-  "version": "v7.001",
-  "displayVersion": "v7.001",
-  "name": "🌟 365메디스타약국 전용 HR/OPS 플랫폼 독립 구축 (9,610종 일반약 엑셀 사전탑재 · 번호식 매대구역 · 일반약/전문약 위치 분리 · 10인 초기계정 및 권명주↔간영자 급여연동 · 최신 취업규칙 반영)",
-  "buildTime": 1794708000000,
-  "updatedAt": "2026-11-15 11:10",
+  "version": "v7.002",
+  "displayVersion": "v7.002",
+  "name": "🔢 스마트 알약 카운터 300정 카운트 상한선 전면 해제 & 1,000정+ 초고밀도 대량 카운팅(2x2·3x3 다중 분할 타일링·호스트 이중화·토큰 8배 확장) 업그레이드",
+  "buildTime": 1795749720000,
+  "updatedAt": "2026-11-27 12:22",
   "history": [
+    {
+      "version": "v7.002",
+      "updatedAt": "2026-11-27 12:22",
+      "files": [
+        "pill-counter-module.js",
+        "index.html",
+        "version.json"
+      ],
+      "summary": "스마트 알약 카운터가 300개에서 멈추던 병목(Roboflow YOLO 단장 300개 하드캡, Gemini maxOutputTokens=4096 절단, 고밀도 알약 NMS 거리 병합)을 전면 해제하고, 240정 이상 감지 시 2x2(4분할, 최대 1,200정) 및 3x3(9분할, 최대 2,700정) 다단계 오버랩 타일링(serverless/detect 호스트 이중화) 및 Gemini 2x2 병렬 타일링 적용"
+    },
     {
       "version": "v7.001",
       "updatedAt": "2026-11-15 11:10",

@@ -146,7 +146,10 @@ window.PillCounterModule = (function () {
   }
 
   function updateScanNoticeOnly() {
-    render('module-content');
+    const streamPill = document.getElementById('pc-stream-pill-counter-pill');
+    if (streamPill && scanNotice) {
+      streamPill.textContent = scanNotice;
+    }
   }
 
   // --- 클라우드(Firebase) 검수 근거 기록 실시간 동기화 (전 기기 N 배지 0.05초 연동) ---
@@ -977,8 +980,8 @@ window.PillCounterModule = (function () {
     if (!loadedImage) return;
     const startTime = performance.now();
 
-    // 540px로 다운스케일하여 ~20만 픽셀 내외로 메모리 최적화 (JS 연산 시간 30ms 이내 보장)
-    const maxDim = 540;
+    // 800px 해상도로 향상하여 1,000개 이상 초고밀도 소형 알약도 픽셀 뭉개짐 없이 구분
+    const maxDim = 800;
     const sc = Math.min(1, maxDim / Math.max(imageWidth, imageHeight));
     const w = Math.max(1, Math.round(imageWidth * sc));
     const h = Math.max(1, Math.round(imageHeight * sc));
@@ -1083,9 +1086,9 @@ window.PillCounterModule = (function () {
       }
     }
 
-    // 4. 로컬 피크(Local Maxima) 검출 -> 각 알약의 정중앙 좌표 검출
+    // 4. 로컬 피크(Local Maxima) 검출 -> 각 알약의 정중앙 좌표 검출 (1,000개+ 소형 알약 대응을 위해 최소 반경 2.5px로 완화)
     const peaks = [];
-    const minPillRadiusPx = 4;
+    const minPillRadiusPx = 2.5;
     const maxPillRadiusPx = Math.min(w, h) * 0.14;
 
     for (let y = 2; y < h - 2; y++) {
@@ -1118,7 +1121,7 @@ window.PillCounterModule = (function () {
     for (let i = 0; i < peaks.length; i++) {
       const pk = peaks[i];
       let dup = false;
-      const minSep = Math.max(minPillRadiusPx * 1.6, pk.rPx * 1.10);
+      const minSep = Math.max(minPillRadiusPx * 1.45, pk.rPx * 1.05);
       for (let j = 0; j < kept.length; j++) {
         if (Math.hypot(pk.x - kept[j].x, pk.y - kept[j].y) < minSep) {
           dup = true;
@@ -1130,12 +1133,12 @@ window.PillCounterModule = (function () {
       }
     }
 
-    // 정규화 좌표(0.0 ~ 1.0)로 변환
+    // 정규화 좌표(0.0 ~ 1.0)로 변환 (1,000개+ 고밀도 환경 대응을 위해 최소 반지름 0.008 허용)
     const detectedMarkers = kept.map((pk, idx) => ({
       id: 'loc_' + idx + '_' + Date.now(),
       x: pk.x / w,
       y: pk.y / h,
-      r: Math.max(0.015, Math.min(0.038, (pk.rPx / Math.min(w, h)) * 0.95)),
+      r: Math.max(0.008, Math.min(0.038, (pk.rPx / Math.min(w, h)) * 0.95)),
       isManual: false
     }));
 
@@ -1165,7 +1168,8 @@ window.PillCounterModule = (function () {
     const base64Data = off.toDataURL('image/jpeg', 0.85).split(',')[1];
 
     const modelPath = cfg.modelId.replace(/^\/+|\/+$/g, '');
-    const query = `api_key=${encodeURIComponent(cfg.apiKey)}&confidence=${cfg.confidence}&overlap=30`;
+    // ⚠️ Roboflow 서버 기본 max_detections=300 제한을 2000으로 해제하여 300개 이상(1,000개+) 대량 카운팅 지원
+    const query = `api_key=${encodeURIComponent(cfg.apiKey)}&confidence=${cfg.confidence}&overlap=30&max_detections=2000`;
     const hosts = ['https://serverless.roboflow.com', 'https://detect.roboflow.com'];
     let lastErr = '';
 
@@ -1200,7 +1204,7 @@ window.PillCounterModule = (function () {
             id: 'yolo_' + i + '_' + Date.now(),
             x: cx,
             y: cy,
-            r: Math.max(0.012, Math.min(0.038, halfSize || 0.022)),
+            r: Math.max(0.008, Math.min(0.038, halfSize || 0.018)),
             isManual: false
           });
         }
@@ -1211,6 +1215,122 @@ window.PillCounterModule = (function () {
       }
     }
     throw new Error(lastErr || 'Roboflow 응답 실패');
+  }
+
+  // 🔍 [대량 알약 1,000개+ 전용] 2x2 또는 3x3 다중 오버랩 타일링(SAHI) 스캔
+  // - Roboflow 서버가 타일 1장당 최대 300개 하드캡(Hard Cap)이 걸려 있으므로,
+  //   2x2(4분할 = 최대 1,200개) 및 필요 시 3x3(9분할 = 최대 2,700개) 병렬 스캔으로 300개 한계를 완벽히 돌파
+  async function runRoboflowYoloTiled(currentToken, fullScanMarkers, gridSize = 2) {
+    const cfg = getRoboflowConfig();
+    if (!cfg.apiKey || !cfg.modelId) return fullScanMarkers;
+
+    const modelPath = cfg.modelId.replace(/^\/+|\/+$/g, '');
+    const query = `api_key=${encodeURIComponent(cfg.apiKey)}&confidence=${cfg.confidence}&overlap=30&max_detections=2000`;
+    const hosts = ['https://serverless.roboflow.com', 'https://detect.roboflow.com'];
+
+    // gridSize x gridSize 오버랩 타일 자동 생성 (4% 오버랩)
+    const tiles = [];
+    const step = 1.0 / gridSize;
+    const pad = 0.035;
+    for (let ry = 0; ry < gridSize; ry++) {
+      for (let rx = 0; rx < gridSize; rx++) {
+        tiles.push({
+          x0: Math.max(0, rx * step - (rx > 0 ? pad : 0)),
+          y0: Math.max(0, ry * step - (ry > 0 ? pad : 0)),
+          x1: Math.min(1, (rx + 1) * step + (rx < gridSize - 1 ? pad : 0)),
+          y1: Math.min(1, (ry + 1) * step + (ry < gridSize - 1 ? pad : 0))
+        });
+      }
+    }
+
+    const tilePromises = tiles.map(async (t, tIdx) => {
+      if (currentToken !== scanToken) return { list: [], rawCount: 0 };
+      const sx = Math.round(t.x0 * imageWidth);
+      const sy = Math.round(t.y0 * imageHeight);
+      const sw = Math.round((t.x1 - t.x0) * imageWidth);
+      const sh = Math.round((t.y1 - t.y0) * imageHeight);
+
+      const off = document.createElement('canvas');
+      const maxTileDim = 800;
+      const sc = Math.min(1, maxTileDim / Math.max(sw, sh));
+      off.width = Math.max(1, Math.round(sw * sc));
+      off.height = Math.max(1, Math.round(sh * sc));
+      off.getContext('2d').drawImage(loadedImage, sx, sy, sw, sh, 0, 0, off.width, off.height);
+      const base64Data = off.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+      for (let h = 0; h < hosts.length; h++) {
+        if (currentToken !== scanToken) return { list: [], rawCount: 0 };
+        try {
+          const resp = await fetch(`${hosts[h]}/${modelPath}?${query}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: base64Data,
+            signal: scanAbortController ? scanAbortController.signal : undefined
+          });
+          if (!resp.ok) {
+            if (resp.status === 401 || resp.status === 403) break;
+            continue;
+          }
+          const data = await resp.json();
+          const preds = Array.isArray(data.predictions) ? data.predictions : [];
+          const imgW = (data.image && Number(data.image.width)) || off.width;
+          const imgH = (data.image && Number(data.image.height)) || off.height;
+          const minDim = Math.min(imgW, imgH);
+          const tileScale = Math.max(t.x1 - t.x0, t.y1 - t.y0);
+
+          const list = [];
+          for (let i = 0; i < preds.length; i++) {
+            const p = preds[i];
+            const localX = Number(p.x) / imgW;
+            const localY = Number(p.y) / imgH;
+            if (isNaN(localX) || isNaN(localY)) continue;
+
+            // 타일 안쪽 절단면 가장자리(2% 이내)에 잘린 반쪽 알약은 인접 타일에서 온전하게 잡히므로 제외
+            if (t.x0 > 0 && localX < 0.022) continue;
+            if (t.x1 < 1 && localX > 0.978) continue;
+            if (t.y0 > 0 && localY < 0.022) continue;
+            if (t.y1 < 1 && localY > 0.978) continue;
+
+            const globalX = t.x0 + localX * (t.x1 - t.x0);
+            const globalY = t.y0 + localY * (t.y1 - t.y0);
+            if (globalX < 0 || globalX > 1 || globalY < 0 || globalY > 1) continue;
+
+            const halfSize = (Math.max(Number(p.width) || 0, Number(p.height) || 0) / 2 / minDim) * tileScale;
+            list.push({
+              id: `yolo_g${gridSize}_t${tIdx}_${i}_${Date.now()}`,
+              x: globalX,
+              y: globalY,
+              r: Math.max(0.006, Math.min(0.036, halfSize || 0.014)),
+              isManual: false
+            });
+          }
+          return { list, rawCount: preds.length };
+        } catch (e) {
+          if (e && e.name === 'AbortError') return { list: [], rawCount: 0 };
+        }
+      }
+      return { list: [], rawCount: 0 };
+    });
+
+    const results = await Promise.all(tilePromises);
+    if (currentToken !== scanToken) return fullScanMarkers;
+
+    // 만약 2x2 사분면 중 어느 한 사분면이라도 260개 이상(300개 캡 근접, 즉 전체 1,000개 이상 초밀집) 나왔다면 3x3(9분할)으로 즉시 한 단계 더 쪼개어 스캔
+    const hitSubTileCap = gridSize === 2 && results.some(r => r.rawCount >= 260);
+    if (hitSubTileCap) {
+      return await runRoboflowYoloTiled(currentToken, fullScanMarkers, 3);
+    }
+
+    const merged = [];
+    results.forEach(r => {
+      const arr = r.list || [];
+      for (let i = 0; i < arr.length; i++) merged.push(arr[i]);
+    });
+    // 전체 1장 스캔에서 찾았던 알약들도 뒤에 합쳐서 사분면 경계선 누락 방지 (postProcessAiBoxes가 중복은 자동 하나로 합침)
+    if (Array.isArray(fullScanMarkers)) {
+      for (let i = 0; i < fullScanMarkers.length; i++) merged.push(fullScanMarkers[i]);
+    }
+    return postProcessAiBoxes(merged);
   }
 
   // ============================================================================
@@ -1244,11 +1364,23 @@ window.PillCounterModule = (function () {
     render('module-content');
 
     try {
-      // ---- 1순위: 알약 전용 YOLO (1~2초) ----
+      // ---- 1순위: 알약 전용 YOLO (1~2초, 단장 + 250개 이상 고밀도 시 2x2 사분면 정밀 타일링으로 1,000개+ 완벽 감지) ----
       if (hasRoboflow) {
         try {
-          const yoloMarkers = await runRoboflowYolo(currentToken);
+          let yoloMarkers = await runRoboflowYolo(currentToken);
           if (currentToken !== scanToken) return;
+          // 한 장 전체 스캔에서 240개 이상 나왔다면(Roboflow 단장 300개 한계 근접 또는 초고밀도 대량 알약),
+          // 이미지를 4분할(2x2 오버랩 타일)하여 각 구역당 최대 300개씩(합산 1,200개+) 정밀 검출 후 중복 병합
+          if (yoloMarkers.length >= 240) {
+            scanNotice = '🔍 대량 알약(240정+) 감지 → 4분할 초정밀 스캔(1,000정+ 모드) 자동 가동 중...';
+            updateScanNoticeOnly();
+            const tiledMarkers = await runRoboflowYoloTiled(currentToken, yoloMarkers);
+            if (currentToken !== scanToken) return;
+            if (tiledMarkers && tiledMarkers.length > yoloMarkers.length) {
+              yoloMarkers = tiledMarkers;
+            }
+            scanNotice = '';
+          }
           if (yoloMarkers.length > 0) {
             markers = postProcessAiBoxes(yoloMarkers);
             lastScanElapsedSec = ((performance.now() - startTime) / 1000).toFixed(1);
@@ -1325,6 +1457,21 @@ window.PillCounterModule = (function () {
 
       if (currentToken !== scanToken) return;
 
+      // 🔍 Gemini 역시 1장 전체 스캔에서 ~200~300개(LLM 단일 응답 상한)가 감지되었다면,
+      //    실제 300개~1,000개+ 대량 알약일 가능성이 높으므로 즉시 2x2 사분면(4분할) 병렬 정밀 스캔으로 1,000개+ 완전 검출
+      if (streamSuccess && markers.length >= 190) {
+        scanNotice = '🔍 대량 알약 감지 → 4분할 초정밀 AI 스캔(1,000정+ 모드) 가동 중...';
+        updateScanNoticeOnly();
+        try {
+          const tiledGeminiMarkers = await runGeminiTiledVision(apiKey, promptText, currentToken, markers);
+          if (currentToken !== scanToken) return;
+          if (tiledGeminiMarkers && tiledGeminiMarkers.length > markers.length) {
+            markers = tiledGeminiMarkers;
+          }
+        } catch (tileErr) {}
+        scanNotice = '';
+      }
+
       if (!streamSuccess || markers.length === 0) {
         scanNotice = '⚠️ AI 연결 지연으로 비상 간이분석이 적용되었습니다.';
         runLocalVisionFallback();
@@ -1361,7 +1508,8 @@ window.PillCounterModule = (function () {
         }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 4096,
+          // ⚠️ 기존 4096 토큰은 좌표 배열 약 250~300개에서 출력이 강제 절단되므로 32768로 확장 (1,500개+ 좌표 출력 가능)
+          maxOutputTokens: 32768,
           // ⚠️ 30초 지연의 주범: 2.5 모델의 '속생각(thinking)'을 0초로 강제 차단
           thinkingConfig: { thinkingBudget: 0 }
         }
@@ -1440,7 +1588,7 @@ window.PillCounterModule = (function () {
     const bh = Math.abs(ny2 - ny1);
 
     if (isNaN(cx) || isNaN(cy) || cx < 0.005 || cx > 0.995 || cy < 0.005 || cy > 0.995) return null;
-    const estR = Math.max(0.012, Math.min(0.038, Math.max(bw, bh) / 2));
+    const estR = Math.max(0.008, Math.min(0.038, Math.max(bw, bh) / 2));
 
     return {
       id: 'ai_' + idx + '_' + Date.now(),
@@ -1482,15 +1630,17 @@ window.PillCounterModule = (function () {
   function postProcessAiBoxes(list) {
     if (!list || list.length <= 1) return list || [];
     const kept = [];
+    // 알약 개수가 많을수록(300~2,000개) 촘촘하게 붙어 있으므로 최소 병합 거리 하한선을 개수의 제곱근에 반비례하도록 동적 축소하여 인접 알약 증발 방지
+    const floorDist = list.length >= 600 ? 0.0042 : (list.length >= 250 ? 0.0055 : 0.010);
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
       let isDup = false;
-      const mR = m.r || 0.022;
+      const mR = m.r || 0.016;
       for (let j = 0; j < kept.length; j++) {
         const k = kept[j];
-        const kR = k.r || 0.022;
+        const kR = k.r || 0.016;
         const d = Math.hypot(m.x - k.x, m.y - k.y);
-        const minDist = Math.max(0.012, Math.min(mR, kR) * 0.78);
+        const minDist = Math.max(floorDist, Math.min(mR, kR) * 0.65);
         if (d < minDist) {
           isDup = true;
           k.x = (k.x + m.x) / 2;
@@ -1516,6 +1666,7 @@ window.PillCounterModule = (function () {
   async function callGeminiSingleDirect(apiKey, base64Data, promptText) {
     const genConfig = {
       temperature: 0.1,
+      maxOutputTokens: 32768,
       responseMimeType: 'application/json',
       thinkingConfig: { thinkingBudget: 0 }
     };
@@ -1551,6 +1702,95 @@ window.PillCounterModule = (function () {
     }
 
     throw new Error(lastErr || 'AI 서버 응답 실패');
+  }
+
+  // 🔍 [Gemini 대량 알약 1,000개+ 전용] 2x2 사분면 병렬 정밀 타일링 스캔
+  // - Gemini LLM은 단일 이미지 요청 시 약 250~300개의 바운딩 박스 배열을 출력하면 스스로 종료(EOS)하는 경향이 있음
+  // - 1차 스캔에서 190개 이상 감지되면 즉시 이미지를 2x2 사분면(4% 오버랩)으로 분할해 병렬 호출하여 최대 1,200개+ 알약을 끝까지 검출
+  async function runGeminiTiledVision(apiKey, promptText, currentToken, fullScanMarkers) {
+    const tiles = [
+      { x0: 0.00, y0: 0.00, x1: 0.535, y1: 0.535 }, // 좌상
+      { x0: 0.465, y0: 0.00, x1: 1.00, y1: 0.535 }, // 우상
+      { x0: 0.00, y0: 0.465, x1: 0.535, y1: 1.00 }, // 좌하
+      { x0: 0.465, y0: 0.465, x1: 1.00, y1: 1.00 }  // 우하
+    ];
+
+    const tilePromises = tiles.map(async (t, tIdx) => {
+      if (currentToken !== scanToken) return [];
+      const sx = Math.round(t.x0 * imageWidth);
+      const sy = Math.round(t.y0 * imageHeight);
+      const sw = Math.round((t.x1 - t.x0) * imageWidth);
+      const sh = Math.round((t.y1 - t.y0) * imageHeight);
+
+      const off = document.createElement('canvas');
+      const maxTileDim = 768;
+      const sc = Math.min(1, maxTileDim / Math.max(sw, sh));
+      off.width = Math.max(1, Math.round(sw * sc));
+      off.height = Math.max(1, Math.round(sh * sc));
+      const ctx = off.getContext('2d');
+      try {
+        ctx.filter = 'contrast(1.08) saturate(1.05)';
+      } catch (e) {}
+      ctx.drawImage(loadedImage, sx, sy, sw, sh, 0, 0, off.width, off.height);
+      const base64Data = off.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+      try {
+        const directJson = await callGeminiSingleDirect(apiKey, base64Data, promptText);
+        if (currentToken !== scanToken) return [];
+        let rawText = directJson?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        rawText = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const boxes = extractBoxesFromText(rawText);
+        const tileScale = Math.max(t.x1 - t.x0, t.y1 - t.y0);
+        const list = [];
+
+        for (let i = 0; i < boxes.length; i++) {
+          let [ny1, nx1, ny2, nx2] = boxes[i];
+          if (ny2 > 1.05 || nx2 > 1.05) {
+            ny1 /= 1000; nx1 /= 1000; ny2 /= 1000; nx2 /= 1000;
+          }
+          const localX = (nx1 + nx2) / 2;
+          const localY = (ny1 + ny2) / 2;
+          if (isNaN(localX) || isNaN(localY)) continue;
+
+          // 타일 안쪽 절단면에 잘린 반쪽 알약은 인접 타일에서 온전하게 잡히므로 제외
+          if (t.x0 > 0 && localX < 0.022) continue;
+          if (t.x1 < 1 && localX > 0.978) continue;
+          if (t.y0 > 0 && localY < 0.022) continue;
+          if (t.y1 < 1 && localY > 0.978) continue;
+
+          const globalX = t.x0 + localX * (t.x1 - t.x0);
+          const globalY = t.y0 + localY * (t.y1 - t.y0);
+          if (globalX < 0.004 || globalX > 0.996 || globalY < 0.004 || globalY > 0.996) continue;
+
+          const bw = Math.abs(nx2 - nx1) * tileScale;
+          const bh = Math.abs(ny2 - ny1) * tileScale;
+          const estR = Math.max(0.007, Math.min(0.036, Math.max(bw, bh) / 2));
+
+          list.push({
+            id: `gem_t${tIdx}_${i}_${Date.now()}`,
+            x: globalX,
+            y: globalY,
+            r: estR,
+            isManual: false
+          });
+        }
+        return list;
+      } catch (e) {
+        return [];
+      }
+    });
+
+    const results = await Promise.all(tilePromises);
+    if (currentToken !== scanToken) return fullScanMarkers;
+
+    const merged = [];
+    results.forEach(arr => {
+      for (let i = 0; i < arr.length; i++) merged.push(arr[i]);
+    });
+    if (Array.isArray(fullScanMarkers)) {
+      for (let i = 0; i < fullScanMarkers.length; i++) merged.push(fullScanMarkers[i]);
+    }
+    return postProcessAiBoxes(merged);
   }
 
   function sortMarkersReadingOrder(list) {
@@ -1591,22 +1831,25 @@ window.PillCounterModule = (function () {
 
     if (!hideMarkersTemp) {
       const minDim = Math.min(dispW, dispH);
+      // 300개 이상~1,500개 고밀도일 때는 마커 원 크기를 자동으로 슬림하게 축소하여 번호끼리 겹치지 않게 표시
+      const minCap = markers.length >= 600 ? 6 : (markers.length >= 250 ? 7.5 : 10);
 
       for (let i = 0; i < markers.length; i++) {
         const m = markers[i];
         const cx = m.x * dispW;
         const cy = m.y * dispH;
-        const baseR = Math.max(10, Math.min(20, (m.r || 0.022) * minDim * 0.72));
+        const baseR = Math.max(minCap, Math.min(20, (m.r || 0.018) * minDim * 0.72));
 
         ctx.beginPath();
         ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
         ctx.fillStyle = m.isManual ? 'rgba(37, 99, 235, 0.90)' : 'rgba(5, 150, 105, 0.88)';
         ctx.fill();
-        ctx.lineWidth = 1.8 / zoomLevel;
+        ctx.lineWidth = 1.6 / zoomLevel;
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
         ctx.stroke();
 
-        const fontSize = Math.max(9, Math.round(baseR * (i >= 99 ? 0.78 : 0.92)));
+        const ratio = i >= 999 ? 0.62 : (i >= 99 ? 0.76 : 0.92);
+        const fontSize = Math.max(6, Math.round(baseR * ratio));
         ctx.font = `900 ${fontSize}px 'Outfit', sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1983,21 +2226,23 @@ window.PillCounterModule = (function () {
     tCtx.drawImage(loadedImage, 0, 0, imgW, imgH);
 
     const minDim = Math.min(imgW, imgH);
+    const minCap = markers.length >= 600 ? 6 : (markers.length >= 250 ? 7.5 : 10);
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
       const cx = m.x * imgW;
       const cy = m.y * imgH;
-      const baseR = Math.max(10, Math.min(20, (m.r || 0.022) * minDim * 0.72));
+      const baseR = Math.max(minCap, Math.min(20, (m.r || 0.018) * minDim * 0.72));
 
       tCtx.beginPath();
       tCtx.arc(cx, cy, baseR, 0, Math.PI * 2);
       tCtx.fillStyle = m.isManual ? 'rgba(37, 99, 235, 0.92)' : 'rgba(5, 150, 105, 0.90)';
       tCtx.fill();
-      tCtx.lineWidth = 2;
+      tCtx.lineWidth = 1.6;
       tCtx.strokeStyle = '#ffffff';
       tCtx.stroke();
 
-      const fontSize = Math.max(9, Math.round(baseR * (i >= 99 ? 0.78 : 0.92)));
+      const ratio = i >= 999 ? 0.62 : (i >= 99 ? 0.76 : 0.92);
+      const fontSize = Math.max(6, Math.round(baseR * ratio));
       tCtx.font = `900 ${fontSize}px sans-serif`;
       tCtx.textAlign = 'center';
       tCtx.textBaseline = 'middle';
