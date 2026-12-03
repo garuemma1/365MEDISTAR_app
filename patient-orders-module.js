@@ -662,6 +662,15 @@ if (typeof window.PatientOrdersModule === 'undefined') {
                 <strong>비고:</strong> ${escapeHTML(item.notes)}
               </div>
             ` : ''}
+            ${isCompleted && (item.completedAt || item.updatedAt) ? `
+              <div class="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2">
+                <span class="flex items-center gap-1.5">
+                  <i class="fas fa-check-circle text-emerald-600 dark:text-emerald-400 text-[11px]"></i>
+                  <span>수령일시: <strong>${formatDate(item.completedAt || item.updatedAt, '')}</strong></span>
+                </span>
+                ${item.completedBy ? `<span class="text-[10px] text-emerald-600/90 dark:text-emerald-400 font-bold">처리: ${escapeHTML(item.completedBy)}</span>` : ''}
+              </div>
+            ` : ''}
           </div>
 
           <!-- 접수일 및 등록자 -->
@@ -1678,7 +1687,20 @@ ${escapeHTML(h.content)}
         return;
       }
 
-      target.status = document.getElementById('sh-edit-status')?.value || target.status || 'PENDING_ORDER';
+      const prevStatus = target.status || 'PENDING_ORDER';
+      const nextStatus = document.getElementById('sh-edit-status')?.value || prevStatus;
+      const currUser = (window.SheetsSync && window.SheetsSync.getCurrentUser && window.SheetsSync.getCurrentUser()) || {};
+
+      target.status = nextStatus;
+      if (nextStatus === 'COMPLETED') {
+        if (prevStatus !== 'COMPLETED' || !target.completedAt) {
+          target.completedAt = Date.now();
+          target.completedBy = currUser.name || '직원';
+        }
+      } else {
+        target.completedAt = null;
+        target.completedBy = '';
+      }
       target.patientName = patient;
       target.residentId = document.getElementById('sh-edit-resident')?.value.trim() || '';
       target.phone = formatPhone(phone);
@@ -1705,10 +1727,24 @@ ${escapeHTML(h.content)}
       const target = list.find(i => String(i.id) === String(id));
       if (!target) return;
 
+      const currUser = (window.SheetsSync && window.SheetsSync.getCurrentUser && window.SheetsSync.getCurrentUser()) || {};
+      const now = Date.now();
+
       target.status = newStatus;
-      target.updatedAt = Date.now();
+      if (newStatus === 'COMPLETED') {
+        target.completedAt = now;
+        target.completedBy = currUser.name || '직원';
+      } else {
+        target.completedAt = null;
+        target.completedBy = '';
+      }
+      target.updatedAt = now;
       saveShortagesData(list);
       render('module-content');
+
+      if (newStatus === 'COMPLETED' && window.App && typeof window.App.showToast === 'function') {
+        window.App.showToast(`✅ ${target.patientName} 님 수령완료 저장 (${formatDate(now, '')})`);
+      }
     }
 
     function deleteShortage(id) {
