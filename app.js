@@ -1002,7 +1002,15 @@ window.App = (function () {
       `;
     }
 
-    if (isDirector || allowed.includes('annual-leave-module')) {
+    // 🌴 연차대장 & 달력은 약국장 및 일반직원 전용 (근무약사·예비인력 메뉴에서 제외)
+    const isExcludedFromAnnualLeave = !isDirector && (
+      String(currUser.role || '').includes('약사') ||
+      String(currUser.role || '').includes('예비') ||
+      String(currUser.position || '').includes('약사') ||
+      currUser.payType === 'HOURLY'
+    );
+
+    if (isDirector || (!isExcludedFromAnnualLeave && allowed.includes('annual-leave-module'))) {
       html += `
         <button class="menu-item ${activeModule === 'annual-leave' ? 'active' : ''}" data-module="annual-leave" onclick="App.switchModule('annual-leave', true)">
           <div class="menu-icon-wrapper">

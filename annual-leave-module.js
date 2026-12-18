@@ -120,21 +120,10 @@ window.AnnualLeaveModule = (function () {
       </div>
 
       ${(!isDirector && !isCurrUserRegularStaff) ? `
-        <div class="card mb-4 shadow-sm" style="border-radius:18px; border:2px solid #3b82f6; background:linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); padding:20px 24px;">
-          <div class="d-flex align-items-start gap-3">
-            <div style="width:44px; height:44px; min-width:44px; border-radius:12px; background:#dbeafe; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:20px;">
-              <i class="fas fa-file-contract"></i>
-            </div>
-            <div>
-              <h4 style="font-size:16px; font-weight:800; color:#1e3a8a; margin:0 0 6px 0;">
-                📌 근무약사(가산형 시급제) 및 예비인력 연차대장 제외 안내
-              </h4>
-              <p style="font-size:13.5px; color:#334155; line-height:1.6; margin:0;">
-                • <strong>근무약사</strong>는 「근무약사 표준 근로계약서(인트라넷 자율협의 변동형)」 <strong>제3조(변동형 교대근무제)</strong> 및 <strong>제6조(기본시급 100% + 법정 주휴수당 20.0% + 연차수당 선지급금 약 6.58% = 총 126.58% 가산형 시급제)</strong>에 따라 매월 실제 근로시간 비례로 시간당 단가에 연차수당 선지급금이 이미 포함되어 정산되며, 희망 휴무일(비번)은 <strong>[📅 월간 근무 스케줄]</strong> 탭에서 자율협의로 조율합니다.<br>
-                • 따라서 본 <strong>[🌴 연차대장]</strong> 탭은 <strong>주 40시간 교대근무(월급제) 일반직원 전용 명단</strong>으로만 운영됩니다. (약사 및 예비인력 제외)
-              </p>
-            </div>
-          </div>
+        <div class="card mb-4 shadow-sm text-center" style="border-radius:18px; border:1.5px solid #cbd5e1; background:#f8fafc; padding:24px;">
+          <p style="font-size:14px; font-weight:700; color:#475569; margin:0;">
+            🌴 연차대장 및 연차 달력은 <strong>일반직원 전용</strong> 메뉴입니다. (근무약사 및 예비인력 제외)
+          </p>
         </div>
       ` : ''}
 
@@ -444,19 +433,6 @@ window.AnnualLeaveModule = (function () {
         </div>
       `}
 
-      <!-- 표준 근로계약서 및 근로기준법 제60조 주요 규정 안내 럭셔리 카드 -->
-      <div class="labor-law-banner mb-5" style="border-radius:16px;">
-        <div class="law-icon"><i class="fas fa-balance-scale"></i></div>
-        <div class="law-text">
-          <strong>⚖️ 365메디스타약국 연차유급휴가 운영 기준 (일반직원 표준 근로계약서 제7조·제9조 & 근로기준법 제60조)</strong>
-          <ul>
-            <li><strong>연차대장 관리 대상 (일반직원 전용):</strong> 주 40시간(1일 8시간·주 5일 교대근무, 월 환산 209시간) 고정 월급제 <strong>일반직원</strong>만 본 연차대장 명단에 등재됩니다.</li>
-            <li><strong>근무약사 & 예비인력 제외 기준:</strong> 근무약사는 「근무약사 표준 근로계약서(인트라넷 자율협의 변동형)」 제3조·제6조에 따라 자율협의로 근무일·비번을 조율하며, 시간당 단가에 <strong>연차수당 선지급금(기본시급의 약 6.58%, 주휴 20% 포함 총 126.58%)</strong>이 가산되어 매월 정산되므로 제외됩니다. (예비인력 포함 제외)</li>
-            <li><strong>법정 부여 및 실사용 원칙 (제7조·제9조):</strong> 1년 미만 1개월 개근 시 1일(최대 11일), 1년 이상 80% 이상 출근 시 15일(3년 이상 매 2년마다 1일 가산)을 부여하며, <strong>전일 연차(1일)·반차(0.5일)·시간단위 연차(1시간=0.125일, 1일=8시간 기준)</strong>로 실제 유급휴가 사용을 원칙으로 합니다.</li>
-          </ul>
-        </div>
-      </div>
-
       <!-- 👑 약국장에게만 통계 및 전체 산정 대장 노출 -->
       ${isDirector ? `
         <!-- 1. 365메디스타약국 일반직원 연차 유급휴가 산정 대장 -->
@@ -565,7 +541,7 @@ window.AnnualLeaveModule = (function () {
         <div class="section-title-bar flex-between flex-wrap gap-2 mb-4 pb-3 border-bottom">
           <div>
             <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;"><i class="far fa-calendar-alt text-warning me-2"></i>월간 연차신청 달력 현황 (${currentCalYear}년 ${currentCalMonth}월)</h3>
-            <span class="text-muted" style="font-size:13px;">📅 승인 확정 연차 및 결재 대기 중인 전 직원 휴가 일정</span>
+            <span class="text-muted" style="font-size:13px;">📅 승인 확정 연차 및 결재 대기 중인 일반직원 전용 휴가 일정 (근무약사 제외)</span>
           </div>
 
           <div class="d-flex align-items-center gap-3 flex-wrap">
