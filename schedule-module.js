@@ -163,13 +163,13 @@ window.ScheduleModule = (function () {
         `;
       })()}
 
-<!-- 📦 1번 통합 박스: 개인 자율 제출 & 통합 마스터 승인 센터 + 약사 전자서명(계약서 제3조) 보관 센터 -->
+<!-- 📦 1번 통합 박스: 개인 자율 제출 & 통합 마스터 승인 센터 + 전 직원 전자서명(계약서 제3조) 보관 센터 -->
       <div class="schedule-control-card mb-4" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:18px; padding:22px; box-shadow:0 4px 18px rgba(15,23,42,0.05);">
         ${(() => {
           // 상태값 가져오기 (개인별 상태 추적)
           const myStatus = statusObj[currUser ? currUser.id : ''] || 'DRAFT';
-          const isCurrPharmacist = !!(currUser && (currUser.role === '근무약사' || (currUser.role && currUser.role.includes('약사') && currUser.role !== '약국장')));
-          const mySig = (isCurrPharmacist && statusObj.signatures && currUser) ? statusObj.signatures[currUser.id] : null;
+          const isSignTarget = isElectronicSignatureTarget(currUser);
+          const mySig = (isSignTarget && statusObj.signatures && currUser) ? statusObj.signatures[currUser.id] : null;
           const isMySigned = !!(mySig && mySig.signed);
           
           if (currUser && currUser.role !== '약국장') {
@@ -184,42 +184,42 @@ window.ScheduleModule = (function () {
                   </div>
                   <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                      <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">😎 ${currUser.name} 님의 ${currentMonth}월 ${isCurrPharmacist ? '스케줄 자율 조율 및 전자서명 확정' : '스케줄 제출'}</h3>
-                      ${isCurrPharmacist ? `
+                      <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">😎 ${currUser.name} 님의 ${currentMonth}월 ${isSignTarget ? '스케줄 조율 및 전자서명 확정' : '스케줄 제출'}</h3>
+                      ${isSignTarget ? `
                         <span class="badge" style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe; font-size:11.5px; padding:4px 10px; border-radius:8px; font-weight:700;">
-                          📜 약사 계약서 제3조 (서면명시 갈음 프로세스)
+                          📜 근로계약서 제3조 (서면명시 갈음 프로세스)
                         </span>
                       ` : ''}
                     </div>
                     <p style="font-size:13px; color:#64748b; margin:3px 0 0 0;">
-                      ${isCurrPharmacist
-                        ? '<strong>[1단계] 인트라넷 달력 입력·제출</strong> ➔ <strong>[2단계] 약국장 승인</strong> ➔ <strong>[3단계] 약사 전자서명(체크) 및 보관</strong>'
+                      ${isSignTarget
+                        ? '<strong>[1단계] 인트라넷 달력 입력·제출</strong> ➔ <strong>[2단계] 약국장 승인</strong> ➔ <strong>[3단계] 전자서명(체크) 및 영구 보관</strong>'
                         : '내 스케줄(근무/오프)을 달력에 입력한 뒤 제출하기 버튼을 눌러주세요.'}
                     </p>
                   </div>
                 </div>
                 <div class="text-end">
                   <div class="mb-2 d-flex align-items-center justify-content-end gap-2 flex-wrap">
-                    ${(isCurrPharmacist && isMySigned) ? '<span class="badge py-2 px-3" style="background:linear-gradient(135deg,#059669,#047857); color:#fff; font-size:13.5px; border-radius:10px;"><i class="fas fa-file-signature me-1"></i> ✍️ 3단계: 약사 전자서명·보관 완료</span>' : ''}
-                    ${myStatus === 'APPROVED' ? `<span class="badge bg-success py-2 px-3" style="font-size:13.5px; border-radius:10px;">✅ ${isCurrPharmacist ? '2단계: 약국장 승인 확정' : '약국장 최종 확정'}</span>` : 
-                      (myStatus === 'SUBMITTED' ? `<span class="badge bg-info text-white py-2 px-3" style="font-size:13.5px; border-radius:10px;">⏳ ${isCurrPharmacist ? '1단계 완료 (약국장 승인 대기중)' : '약국장 결재 대기중'}</span>` : 
-                      `<span class="badge bg-warning text-dark py-2 px-3" style="font-size:13.5px; border-radius:10px;">📝 ${isCurrPharmacist ? '1단계: 달력 작성 및 조율 중' : '작성 및 조율 중'}</span>`)}
+                    ${(isSignTarget && isMySigned) ? '<span class="badge py-2 px-3" style="background:linear-gradient(135deg,#059669,#047857); color:#fff; font-size:13.5px; border-radius:10px;"><i class="fas fa-file-signature me-1"></i> ✍️ 3단계: 전자서명·보관 완료</span>' : ''}
+                    ${myStatus === 'APPROVED' ? `<span class="badge bg-success py-2 px-3" style="font-size:13.5px; border-radius:10px;">✅ ${isSignTarget ? '2단계: 약국장 승인 확정' : '약국장 최종 확정'}</span>` : 
+                      (myStatus === 'SUBMITTED' ? `<span class="badge bg-info text-white py-2 px-3" style="font-size:13.5px; border-radius:10px;">⏳ ${isSignTarget ? '1단계 완료 (약국장 승인 대기중)' : '약국장 결재 대기중'}</span>` : 
+                      `<span class="badge bg-warning text-dark py-2 px-3" style="font-size:13.5px; border-radius:10px;">📝 ${isSignTarget ? '1단계: 달력 작성 및 조율 중' : '작성 및 조율 중'}</span>`)}
                   </div>
                   ${myStatus !== 'APPROVED' ? `
                     <button type="button" class="btn btn-primary font-bold shadow-sm" onclick="ScheduleModule.openSubmitConfirmModal()" style="border-radius:12px; padding:10px 22px; font-size:14px; display:inline-flex; align-items:center; gap:8px;">
                       <i class="fas fa-paper-plane"></i>
-                      ${myStatus === 'SUBMITTED' ? '🔄 스케줄 다시 제출하기' : (isCurrPharmacist ? '📤 [1단계] 내 스케줄 최종 제출하기' : '📤 내 스케줄 최종 제출하기')}
+                      ${myStatus === 'SUBMITTED' ? '🔄 스케줄 다시 제출하기' : (isSignTarget ? '📤 [1단계] 내 스케줄 최종 제출하기' : '📤 내 스케줄 최종 제출하기')}
                     </button>
                   ` : ''}
                 </div>
               </div>
 
-              <!-- ✍️ [3단계] 약사 계약서 제3조: 근무약사 전용 전자서명(체크) 및 확정 스케줄 영구 보관 카드 -->
-              ${isCurrPharmacist ? renderPersonalElectronicSignatureBox(currUser, statusObj, scheduleRecords) : ''}
+              <!-- ✍️ [3단계] 근로계약서 제3조: 전 직원(근무약사·일반직원) 전자서명(체크) 및 확정 스케줄 영구 보관 카드 -->
+              ${isSignTarget ? renderPersonalElectronicSignatureBox(currUser, statusObj, scheduleRecords) : ''}
             `;
           } else {
             // ==========================================
-            // 👑 1-2. 약국장 접속 시 화면 (Master Board + 약사 전자서명 보관함)
+            // 👑 1-2. 약국장 접속 시 화면 (Master Board + 전 직원 전자서명 보관함)
             // ==========================================
             const targetEmployees = employees.filter(e => e.role !== '약국장' && e.name !== '이정은' && e.name !== '주찬양');
             const submittedList = targetEmployees.filter(e => statusObj[e.id] === 'SUBMITTED' || statusObj[e.id] === 'APPROVED');
@@ -237,12 +237,12 @@ window.ScheduleModule = (function () {
                   </div>
                   <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                      <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">👑 ${currentMonth}월 마스터 스케줄 결재 & 약사 전자서명 보관 센터</h3>
+                      <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">👑 ${currentMonth}월 마스터 스케줄 결재 & 전 직원 전자서명 보관 센터</h3>
                       <span class="badge" style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe; font-size:11.5px; padding:4px 10px; border-radius:8px; font-weight:700;">
-                        📜 약사 계약서 제3조 (달력입력 → 약국장승인 → 약사전자서명)
+                        📜 근로계약서 제3조 (달력입력 → 약국장승인 → 전자서명·보관)
                       </span>
                     </div>
-                    <p style="font-size:13px; color:#64748b; margin:2px 0 0 0;">직원들의 개별 제출 현황을 파악하여 승인하고, 약사 전자서명(체크) 완료본을 영구 보관하세요.</p>
+                    <p style="font-size:13px; color:#64748b; margin:2px 0 0 0;">근무약사 및 일반직원의 개별 제출 현황을 파악하여 승인하고, 전자서명(체크) 완료본을 영구 보관하세요.</p>
                   </div>
                 </div>
               </div>
@@ -332,7 +332,7 @@ window.ScheduleModule = (function () {
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-3" style="background:#0f172a; padding:16px 20px; border-radius:14px; color:#ffffff; box-shadow:0 4px 14px rgba(15,23,42,0.15);">
                 <div class="d-flex align-items-center gap-2">
                   <span class="badge bg-warning text-dark font-bold" style="padding:6px 12px; font-size:12.5px; border-radius:8px;">🔐 [2단계] 약국장 최종 결재</span>
-                  <span style="font-size:13.5px; font-weight:700; color:#cbd5e1;">하단 달력에서 인원 겹침/부족(🚨)을 조율한 뒤 승인 확정하면 약사 전자서명(3단계)이 완성됩니다.</span>
+                  <span style="font-size:13.5px; font-weight:700; color:#cbd5e1;">하단 달력에서 인원 겹침/부족(🚨)을 조율한 뒤 승인 확정하면 전 직원 전자서명(3단계)이 완성됩니다.</span>
                 </div>
                 <div class="d-flex gap-2 flex-wrap ms-auto">
                   <button type="button" class="btn btn-sm text-white font-bold" onclick="ScheduleModule.approveMasterSchedule()" style="background:linear-gradient(135deg, #10b981 0%, #059669 100%); border:none; box-shadow:0 4px 12px rgba(16,185,129,0.3); font-size:13.5px; padding:9px 22px; border-radius:10px;">
@@ -756,8 +756,8 @@ window.ScheduleModule = (function () {
               const hasRecords = item.records.length > 0;
 
               const empStatus = statusObj[emp.id] || 'DRAFT';
-              const isEmployedPharmacist = emp.role === '근무약사' || (emp.role && emp.role.includes('약사') && emp.role !== '약국장');
-              const empSig = (isEmployedPharmacist && statusObj.signatures && statusObj.signatures[emp.id] && statusObj.signatures[emp.id].signed) ? statusObj.signatures[emp.id] : null;
+              const isSignTargetEmp = isElectronicSignatureTarget(emp);
+              const empSig = (isSignTargetEmp && statusObj.signatures && statusObj.signatures[emp.id] && statusObj.signatures[emp.id].signed) ? statusObj.signatures[emp.id] : null;
               let statusBadge = '';
               if (empStatus === 'APPROVED') {
                 statusBadge = '<span class="badge bg-success" style="font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;"><i class="fas fa-check-circle me-1"></i> 약국장 승인(APPROVED)</span>';
@@ -766,10 +766,10 @@ window.ScheduleModule = (function () {
               } else {
                 statusBadge = '<span class="badge bg-warning text-dark" style="font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;"><i class="fas fa-edit me-1"></i> 미제출·작성중</span>';
               }
-              const sigBadge = isEmployedPharmacist
+              const sigBadge = isSignTargetEmp
                 ? (empSig
-                    ? `<span class="badge" style="background:#059669; color:#ffffff; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;"><i class="fas fa-file-signature me-1"></i> ✍️ 약사 전자서명·보관완료 (${empSig.signedAt ? empSig.signedAt.slice(5, 16) : ''})</span>`
-                    : `<span class="badge" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;">⚪ 약사 전자서명 미체크</span>`)
+                    ? `<span class="badge" style="background:#059669; color:#ffffff; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;"><i class="fas fa-file-signature me-1"></i> ✍️ 전자서명·보관완료 (${empSig.signedAt ? empSig.signedAt.slice(5, 16) : ''})</span>`
+                    : `<span class="badge" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:700;">⚪ 전자서명 미체크</span>`)
                 : '';
 
               return `
@@ -2315,9 +2315,27 @@ window.ScheduleModule = (function () {
   }
 
   // =========================================================================
-  // ✍️ [약사 계약서 제3조] 월간 스케줄 전자서명(체크) 및 영구 보관 엔진
-  // 프로세스: ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 약사 전자서명(체크) 및 보관
+  // ✍️ [근로계약서 제3조] 전 직원(근무약사·일반직원) 월간 스케줄 전자서명(체크) 및 영구 보관 엔진
+  // 프로세스: ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전자서명(체크) 및 영구 보관
   // =========================================================================
+
+  function isElectronicSignatureTarget(emp) {
+    if (!emp) return false;
+    const role = String(emp.role || '').trim();
+    if (role === '약국장' || emp.id === 'emp_1' || emp.name === '문성도') return false;
+    if (role === '예비인력' || emp.name === '이정은' || emp.name === '주찬양') return false;
+    return true; // 근무약사 + 일반직원 전원 영구보관 대상
+  }
+
+  function getElectronicSignatureTargets(employees) {
+    return (employees || [])
+      .filter(isElectronicSignatureTarget)
+      .sort((a, b) => {
+        const aPharm = (a.role === '근무약사' || String(a.role || '').includes('약사')) ? 0 : 1;
+        const bPharm = (b.role === '근무약사' || String(b.role || '').includes('약사')) ? 0 : 1;
+        return aPharm - bPharm;
+      });
+  }
 
   function formatDateTimeFull(d = new Date()) {
     const pad = n => String(n).padStart(2, '0');
@@ -2371,12 +2389,11 @@ window.ScheduleModule = (function () {
     };
   }
 
-  // 👤 근무약사 본인 접속 시: 3단계 전자서명(체크) 및 보관 박스 (일반직원 제외)
+  // 👤 근무약사·일반직원 본인 접속 시: 3단계 전자서명(체크) 및 영구 보관 박스
   function renderPersonalElectronicSignatureBox(currUser, statusObj, scheduleRecords) {
-    if (!currUser) return '';
-    const isEmployedPharmacist = currUser.role === '근무약사' || (currUser.role && currUser.role.includes('약사') && currUser.role !== '약국장');
-    if (!isEmployedPharmacist) return '';
+    if (!currUser || !isElectronicSignatureTarget(currUser)) return '';
 
+    const isEmployedPharmacist = currUser.role === '근무약사' || (currUser.role && currUser.role.includes('약사') && currUser.role !== '약국장');
     const myStatus = statusObj[currUser.id] || 'DRAFT';
     const isApproved = myStatus === 'APPROVED' || !!statusObj.directorApproved;
     const isSubmitted = myStatus === 'SUBMITTED' || isApproved;
@@ -2384,7 +2401,9 @@ window.ScheduleModule = (function () {
     const isSigned = !!(sigObj && sigObj.signed);
 
     const snap = buildEmployeeMonthSnapshot(currUser, currentYear, currentMonth, scheduleRecords);
-    const contractLabel = '근무약사 근로계약서 제3조 (자율 조율 및 확정 - 근로조건 서면명시 갈음)';
+    const contractLabel = isEmployedPharmacist
+      ? '근무약사 근로계약서 제3조 (자율 조율 및 확정 - 근로조건 서면명시 갈음)'
+      : '일반직원 근로계약서 제3조 (월별 근무 스케줄 확정 - 근로조건 서면명시 갈음)';
 
     if (isSigned) {
       return `
@@ -2398,7 +2417,7 @@ window.ScheduleModule = (function () {
                 <div style="flex:1;">
                   <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
                     <span class="badge bg-success font-bold" style="font-size:11px; padding:4px 9px; border-radius:7px;">
-                      ✅ [3단계 완료] 약사 전자서명·영구보관 완료
+                      ✅ [3단계 완료] 전자서명·영구보관 완료
                     </span>
                     ${sigObj.cloudUrl ? `<span class="badge" style="background:#0284c7; color:#ffffff; font-size:10.5px; padding:4px 8px; border-radius:7px; font-weight:700;"><i class="fas fa-cloud me-1"></i>Cloudinary 보관됨</span>` : ''}
                   </div>
@@ -2458,7 +2477,7 @@ window.ScheduleModule = (function () {
               <i class="fas fa-shield-alt text-primary me-1"></i> 체크 후 [전자서명 확정 및 보관] 클릭 시 서명일시·인증코드·확정근무표 스냅샷이 영구 보관됩니다.
             </span>
             <button type="button" class="btn btn-sm font-bold text-white shadow-sm" onclick="ScheduleModule.submitElectronicSignature('${currUser.id}')" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); border:none; border-radius:10px; padding:10px 20px; font-size:13.5px;">
-              <i class="fas fa-check-square me-1"></i> ✍️ 약사 전자서명(체크) 확정 및 보관하기
+              <i class="fas fa-check-square me-1"></i> ✍️ 전자서명(체크) 확정 및 보관하기
             </button>
           </div>
         </div>
@@ -2466,17 +2485,16 @@ window.ScheduleModule = (function () {
     `;
   }
 
-  // 👑 약국장 접속 시: [약사 계약서 제3조] 근무약사 전용 전자서명(체크) 현황 및 영구 보관함 대장 (일반직원 제외 · 좌우 스크롤 없는 반응형 카드 그리드)
+  // 👑 약국장 접속 시: [근로계약서 제3조] 전 직원(근무약사·일반직원) 전자서명(체크) 현황 및 영구 보관함 대장
   function renderDirectorElectronicSignatureArchivePanel(employees, statusObj, scheduleRecords) {
     const currUser = window.SheetsSync.getCurrentUser();
     const isDirector = currUser && (currUser.role === '약국장' || currUser.id === 'emp_1');
 
-    const pharmacists = (employees || []).filter(e => (e.role === '근무약사' || (e.role && e.role.includes('약사') && e.role !== '약국장')) && e.role !== '예비인력' && e.name !== '이정은' && e.name !== '주찬양');
-    const allTargets = pharmacists;
+    const allTargets = getElectronicSignatureTargets(employees);
 
     const sigMap = statusObj.signatures || {};
-    const signedPharmacistCount = pharmacists.filter(p => sigMap[p.id] && sigMap[p.id].signed).length;
-    const totalPharmacistCount = pharmacists.length;
+    const signedCount = allTargets.filter(p => sigMap[p.id] && sigMap[p.id].signed).length;
+    const totalCount = allTargets.length;
 
     // 전체 보관된 월 개수 계산
     const allStatusData = (window.SheetsSync.getData().scheduleStatus) || {};
@@ -2499,14 +2517,14 @@ window.ScheduleModule = (function () {
                 <div style="flex:1;">
                   <div class="d-flex align-items-center gap-2 flex-wrap">
                     <h4 style="font-size:15.5px; font-weight:800; color:#0f172a; margin:0; word-break:keep-all; line-height:1.35;">
-                      📜 [약사 계약서 제3조] 월간 스케줄 전자서명(체크) 및 영구 보관함 (${currentYear}년 ${currentMonth}월)
+                      📜 [근로계약서 제3조] 전 직원 월간 스케줄 전자서명(체크) 및 영구 보관함 (${currentYear}년 ${currentMonth}월)
                     </h4>
-                    <span class="badge ${signedPharmacistCount === totalPharmacistCount && totalPharmacistCount > 0 ? 'bg-success' : 'bg-primary'}" style="font-size:11.5px; padding:4px 9px; border-radius:7px;">
-                      근무약사 전자서명: ${signedPharmacistCount} / ${totalPharmacistCount}명 완료
+                    <span class="badge ${signedCount === totalCount && totalCount > 0 ? 'bg-success' : 'bg-primary'}" style="font-size:11.5px; padding:4px 9px; border-radius:7px;">
+                      전 직원 전자서명: ${signedCount} / ${totalCount}명 완료
                     </span>
                   </div>
                   <p style="font-size:12px; color:#475569; margin:4px 0 0 0; font-weight:600; word-break:keep-all; line-height:1.45;">
-                    ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 근무약사 전자서명(체크) 내역을 한눈에 확인하고 클라우디너리에 영구 보관합니다. <span style="color:#b91c1c; font-weight:700;">(🔒 보관본 해제는 대표약국장만 가능)</span>
+                    ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전 직원(근무약사·일반직원) 전자서명(체크) 내역을 한눈에 확인하고 클라우디너리에 영구 보관합니다. <span style="color:#b91c1c; font-weight:700;">(🔒 보관본 해제는 대표약국장만 가능)</span>
                   </p>
                 </div>
               </div>
@@ -2522,7 +2540,7 @@ window.ScheduleModule = (function () {
             </div>
           </div>
 
-          <!-- 근무약사 전용 3단계 프로세스 & 전자서명 카드 리스트 (좌우 스크롤 없이 한 화면에 정돈) -->
+          <!-- 전 직원(근무약사·일반직원) 3단계 프로세스 & 전자서명 카드 리스트 -->
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px;">
             ${allTargets.map(emp => {
               const snap = buildEmployeeMonthSnapshot(emp, currentYear, currentMonth, scheduleRecords);
@@ -2532,14 +2550,18 @@ window.ScheduleModule = (function () {
               const sig = sigMap[emp.id];
               const isSigned = !!(sig && sig.signed);
               const shortSignedAt = (sig && sig.signedAt) ? sig.signedAt.slice(5, 16) : '-';
+              const isPharm = emp.role === '근무약사' || String(emp.role || '').includes('약사');
+              const roleBadgeBg = isPharm ? '#dbeafe' : '#dcfce7';
+              const roleBadgeColor = isPharm ? '#1e40af' : '#15803d';
+              const roleBadgeText = isPharm ? '💊 근무약사' : `💻 ${emp.role || '일반직원'}`;
 
               return `
                 <div style="background:${isSigned ? '#f0fdf4' : '#ffffff'}; border:1.5px solid ${isSigned ? '#86efac' : '#cbd5e1'}; border-radius:12px; padding:12px 14px; box-shadow:0 2px 6px rgba(15,23,42,0.04); display:flex; flex-direction:column; gap:9px;">
-                  <!-- 1줄: 약사 성명/직책 + 서명 상태 배지 -->
+                  <!-- 1줄: 성명/직무/직책 + 서명 상태 배지 -->
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                     <div style="display:flex; align-items:center; gap:6px;">
                       <strong style="font-size:14.5px; color:#0f172a; font-weight:800;">${emp.name}</strong>
-                      <span style="background:#dbeafe; color:#1e40af; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px;">💊 근무약사</span>
+                      <span style="background:${roleBadgeBg}; color:${roleBadgeColor}; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px;">${roleBadgeText}</span>
                       <span style="font-size:11px; color:#64748b;">${emp.position || ''}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:4px;">
@@ -2667,7 +2689,7 @@ window.ScheduleModule = (function () {
     } catch (e) {}
     window.SheetsSync.saveData(window.SheetsSync.STORAGE_KEYS.SCHEDULE_STATUS, scheduleStatus);
     render('module-content');
-    alert(`✅ [${targetEmp.name} ${targetEmp.role}] 님의 ${currentMonth}월 근무 스케줄이 약국장 승인 완료되었습니다!\n이제 3단계 약사 전자서명(체크)으로 최종 확정·보관할 수 있습니다.`);
+    alert(`✅ [${targetEmp.name} ${targetEmp.role}] 님의 ${currentMonth}월 근무 스케줄이 약국장 승인 완료되었습니다!\n이제 3단계 전자서명(체크)으로 최종 확정·보관할 수 있습니다.`);
   }
 
   // 🎨 전자서명 확인서 공식 문서를 고화질 이미지(Canvas JPEG)로 자동 생성 (클라우디너리 영구 보관용)
@@ -2693,7 +2715,7 @@ window.ScheduleModule = (function () {
       // 상단 헤더 타이틀
       ctx.fillStyle = '#1e40af';
       ctx.font = 'bold 13px "Malgun Gothic", sans-serif';
-      ctx.fillText('SHINSEGAE PHARMACY ELECTRONIC SCHEDULE ARCHIVE (근로계약서 제3조 부속서류)', 36, 48);
+      ctx.fillText('365 MEDISTAR PHARMACY ELECTRONIC SCHEDULE ARCHIVE (근로계약서 제3조 부속서류)', 36, 48);
 
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 23px "Malgun Gothic", sans-serif';
@@ -2705,7 +2727,7 @@ window.ScheduleModule = (function () {
       ctx.fillText(`문서보관번호: ${sigData.certId}`, width - 36, 52);
       ctx.fillStyle = '#059669';
       ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
-      ctx.fillText(`✔ 약사 전자서명(체크) 및 클라우드 영구보관 완료`, width - 36, 78);
+      ctx.fillText(`✔ 전자서명(체크) 및 클라우드 영구보관 완료`, width - 36, 78);
       ctx.textAlign = 'left';
 
       // 구분선
@@ -2727,10 +2749,10 @@ window.ScheduleModule = (function () {
 
       ctx.fillStyle = '#1e40af';
       ctx.font = 'bold 13px "Malgun Gothic", sans-serif';
-      ctx.fillText('[약사 근로계약서 제3조: 인트라넷 자율 조율 및 확정에 따른 근로조건 서면명시 효력]', 52, 132);
+      ctx.fillText('[근로계약서 제3조: 월간 근무 스케줄 확정에 따른 근로조건 서면명시 효력]', 52, 132);
       ctx.fillStyle = '#334155';
       ctx.font = '12.5px "Malgun Gothic", sans-serif';
-      ctx.fillText('본 문서는 종이 스케줄표 서명을 대신해 [① 인트라넷 달력 입력 → ② 약국장 승인 → ③ 약사 전자서명(체크)] 프로세스를', 52, 152);
+      ctx.fillText('본 문서는 종이 스케줄표 서명을 대신해 [① 인트라넷 달력 입력 → ② 약국장 승인 → ③ 근로자 전자서명(체크)] 프로세스를', 52, 152);
       ctx.fillText('거쳐 확정·보관된 전자문서로서, 근로기준법 제17조에 따른 근로조건 서면명시 및 교부 의무를 이행한 법적 효력을 가집니다.', 52, 170);
 
       // 근로자 인적사항 & 3단계 이력 박스
@@ -2886,10 +2908,9 @@ window.ScheduleModule = (function () {
     const scheduleRecords = data.schedule || [];
     const targetEmp = employees.find(e => e.id === empId) || currUser;
 
-    // 근무약사 전용 제한 (약국장 및 일반직원 제외)
-    const isTargetPharmacist = targetEmp && (targetEmp.role === '근무약사' || (targetEmp.role && targetEmp.role.includes('약사') && targetEmp.role !== '약국장'));
-    if (!isTargetPharmacist) {
-      alert("🔒 약사 계약서 제3조 전자서명(체크)은 근무약사 전용 기능입니다.");
+    // 전자서명 대상 확인 (근무약사 및 일반직원 전원 허용 / 약국장·예비인력 제외)
+    if (!isElectronicSignatureTarget(targetEmp)) {
+      alert("🔒 월간 스케줄 전자서명(체크) 및 영구보관은 근무약사 및 일반직원 대상 기능입니다.");
       return;
     }
 
@@ -2919,7 +2940,7 @@ window.ScheduleModule = (function () {
         `✍️ [${targetEmp.name} (${targetEmp.role}) - ${currentYear}년 ${currentMonth}월 전자서명 체크 및 보관]\n\n` +
         `• 확정 근무일수: 총 ${snap.totalWorkDays}일\n` +
         `• 확정 실근무시수: 총 ${snap.totalNetHours}시간 (평일 ${snap.weekdayHours}h / 주말·공휴 ${snap.holidayHours}h)\n\n` +
-        `근로계약서 제3조(인트라넷 달력 입력 → 약국장 승인 → 약사 전자서명 체크)에 따라 전자서명 완료 처리 및 클라우디너리(Cloudinary)에 영구 보관하시겠습니까?`
+        `근로계약서 제3조(인트라넷 달력 입력 → 약국장 승인 → 전자서명 체크)에 따라 전자서명 완료 처리 및 클라우디너리(Cloudinary)에 영구 보관하시겠습니까?`
       );
       if (!ok) return;
     }
@@ -2929,7 +2950,7 @@ window.ScheduleModule = (function () {
     let statusObj = scheduleStatus[monthKey] || {};
     if (!statusObj.signatures) statusObj.signatures = {};
 
-    // 근무약사가 이미 서명 완료한 경우 임의 재서명/덮어쓰기 차단 (대표약국장만 가능)
+    // 이미 서명 완료한 경우 임의 재서명/덮어쓰기 차단 (대표약국장만 가능)
     if (statusObj.signatures[targetEmp.id] && statusObj.signatures[targetEmp.id].signed && !isDirector) {
       alert("🔒 이미 전자서명(체크) 및 영구 보관이 완료된 스케줄입니다.\n보관본 해제 및 재서명은 대표약국장만 처리할 수 있습니다.");
       return;
@@ -2951,6 +2972,7 @@ window.ScheduleModule = (function () {
     }
 
     const isApprovedNow = statusObj[targetEmp.id] === 'APPROVED' || !!statusObj.directorApproved;
+    const isTargetPharmacist = targetEmp.role === '근무약사' || String(targetEmp.role || '').includes('약사');
 
     const sigPayload = {
       empId: targetEmp.id,
@@ -2968,7 +2990,9 @@ window.ScheduleModule = (function () {
       certId: certId,
       directorApproved: isApprovedNow,
       directorApprovedAt: statusObj[targetEmp.id + '_approvedAt'] || statusObj.approvedAt || nowStr,
-      contractClause: '근무약사 근로계약서 제3조 (인트라넷 자율 조율 및 확정 - 근로조건 서면명시 갈음)',
+      contractClause: isTargetPharmacist
+        ? '근무약사 근로계약서 제3조 (인트라넷 자율 조율 및 확정 - 근로조건 서면명시 갈음)'
+        : '일반직원 근로계약서 제3조 (월별 근무 스케줄 확정 - 근로조건 서면명시 갈음)',
       totalWorkDays: snap.totalWorkDays,
       totalNetHours: snap.totalNetHours,
       weekdayHours: snap.weekdayHours,
@@ -3033,7 +3057,7 @@ window.ScheduleModule = (function () {
     const data = window.SheetsSync.getData();
     const employees = data.employees || [];
     const targetEmp = employees.find(e => e.id === empId);
-    if (!confirm(`🔓 [대표약국장 전용 권한]\n[${targetEmp ? targetEmp.name : empId}] 약사님의 ${currentMonth}월 전자서명 보관본을 해제(초기화)하시겠습니까?\n\n해제 후에는 근무약사가 다시 전자서명(체크)을 진행할 수 있습니다.`)) {
+    if (!confirm(`🔓 [대표약국장 전용 권한]\n[${targetEmp ? targetEmp.name : empId}] 님의 ${currentMonth}월 전자서명 보관본을 해제(초기화)하시겠습니까?\n\n해제 후에는 다시 전자서명(체크)을 진행할 수 있습니다.`)) {
       return;
     }
 
@@ -3145,7 +3169,7 @@ window.ScheduleModule = (function () {
         <!-- 상단 공식 문서 타이틀 & 메타 바 -->
         <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:14px;">
           <div style="font-size:10.5px; font-weight:800; color:#2563eb; letter-spacing:0.3px; word-break:keep-all;">
-            SHINSEGAE PHARMACY ELECTRONIC ARCHIVE (약사 계약서 제3조 부속서류)
+            365 MEDISTAR PHARMACY ELECTRONIC ARCHIVE (근로계약서 제3조 부속서류)
           </div>
           <h2 class="esign-doc-title" style="font-size:19px; font-weight:900; color:#0f172a; margin:5px 0 8px 0; word-break:keep-all; line-height:1.3;">
             📜 ${year}년 ${month}월 근무스케줄 확정 및 전자서명 확인서
@@ -3153,7 +3177,7 @@ window.ScheduleModule = (function () {
           <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px;">
             <span style="font-size:11.5px; font-weight:700; color:#475569;">문서보관번호: <strong style="color:#0f172a;">${certId}</strong></span>
             ${isSigned
-              ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:800; white-space:nowrap;">🟢 약사 전자서명·영구보관 완료</span>`
+              ? `<span style="background:#dcfce7; color:#15803d; border:1px solid #86efac; padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:800; white-space:nowrap;">🟢 전자서명·영구보관 완료</span>`
               : `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:800; white-space:nowrap;">⏳ 전자서명 대기중</span>`
             }
           </div>
@@ -3161,14 +3185,14 @@ window.ScheduleModule = (function () {
 
         <!-- 근로계약서 제3조 법적 효력 명시 조항 박스 -->
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #2563eb; border-radius:9px; padding:10px 12px; margin-bottom:14px; font-size:12px; line-height:1.55; color:#1e293b; word-break:keep-all;">
-          <div style="color:#1e40af; font-weight:800; font-size:12.5px; margin-bottom:3px;">⚖️ [약사 근로계약서 제3조: 인트라넷 자율 조율 및 확정에 따른 근로조건 서면명시 효력]</div>
-          본 문서는 근무약사 근로계약서 제3조에 의거하여, 종이 스케줄표 서명을 대신해 <strong>[① 인트라넷 달력 자율 입력 ➔ ② 약국장 최종 승인 ➔ ③ 약사 전자서명(체크)]</strong>의 실무 프로세스를 거쳐 확정·보관된 전자문서로서, 「근로기준법」 제17조에 따른 <strong>근로조건(소정근로일·근로시간·휴게시간) 서면명시 및 교부 의무</strong>를 완벽히 이행한 법적 효력을 가집니다.
+          <div style="color:#1e40af; font-weight:800; font-size:12.5px; margin-bottom:3px;">⚖️ [근로계약서 제3조: 월간 근무 스케줄 확정에 따른 근로조건 서면명시 효력]</div>
+          본 문서는 근로계약서 제3조에 의거하여, 종이 스케줄표 서명을 대신해 <strong>[① 인트라넷 달력 입력 ➔ ② 약국장 최종 승인 ➔ ③ 근로자 전자서명(체크)]</strong>의 실무 프로세스를 거쳐 확정·보관된 전자문서로서, 「근로기준법」 제17조에 따른 <strong>근로조건(소정근로일·근로시간·휴게시간) 서면명시 및 교부 의무</strong>를 완벽히 이행한 법적 효력을 가집니다.
         </div>
 
         <!-- 근로자 기본 정보 & 3단계 프로세스 타임라인 요약 -->
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:14px;">
           <div style="border:1px solid #cbd5e1; border-radius:9px; padding:10px 12px; background:#ffffff; font-size:12.5px; line-height:1.5;">
-            <div style="font-size:11px; font-weight:800; color:#64748b; margin-bottom:4px; border-bottom:1px solid #f1f5f9; padding-bottom:3px;">👤 근로자(근무약사) 인적사항</div>
+            <div style="font-size:11px; font-weight:800; color:#64748b; margin-bottom:4px; border-bottom:1px solid #f1f5f9; padding-bottom:3px;">👤 근로자(${emp.role}) 인적사항</div>
             <div>• 성 명 : <strong>${emp.name}</strong> (${emp.role}${emp.position ? ' · ' + emp.position : ''})</div>
             <div>• 계 정 : <span style="word-break:break-all;">${emp.email || emp.username || '-'}</span></div>
             <div>• 확정근로 : <strong style="color:#2563eb;">총 ${snap.totalWorkDays}일 / 실근무 ${snap.totalNetHours}시간</strong></div>
@@ -3294,7 +3318,7 @@ window.ScheduleModule = (function () {
       <div style="border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px; padding-right:34px;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
           <span class="badge bg-success font-bold" style="font-size:11px; padding:4px 9px; border-radius:7px;">
-            <i class="fas fa-shield-alt me-1"></i> 약사 계약서 제3조 전자보관 문서
+            <i class="fas fa-shield-alt me-1"></i> 근로계약서 제3조 전자보관 문서
           </span>
         </div>
         <h3 style="font-size:16px; font-weight:800; color:#0f172a; margin:0 0 8px 0; word-break:keep-all; line-height:1.35;">
@@ -3349,25 +3373,24 @@ window.ScheduleModule = (function () {
     const statusObj = ((data.scheduleStatus || {})[mKey]) || {};
     const sigMap = statusObj.signatures || {};
 
-    const pharmacists = employees.filter(e => (e.role === '근무약사' || (e.role && e.role.includes('약사') && e.role !== '약국장')) && e.role !== '예비인력' && e.name !== '이정은' && e.name !== '주찬양');
-    const targetList = pharmacists;
+    const targetList = getElectronicSignatureTargets(employees);
 
     const summaryTableHtml = `
       <div class="esign-cert-doc" style="margin-bottom:20px;">
         <div style="text-align:center; margin-bottom:12px; border-bottom:2px solid #0f172a; padding-bottom:10px;">
-          <div style="font-size:11px; font-weight:800; color:#1e40af;">365메디스타약국 인사·노무 법정 전자보관 대장 (약사 계약서 제3조)</div>
+          <div style="font-size:11px; font-weight:800; color:#1e40af;">365메디스타약국 인사·노무 법정 전자보관 대장 (근로계약서 제3조)</div>
           <h2 class="esign-doc-title" style="font-size:19px; font-weight:900; color:#0f172a; margin:4px 0; word-break:keep-all;">
-            📊 ${yNum}년 ${mNum}월 근무약사 전자서명(체크) 총괄 보관대장
+            📊 ${yNum}년 ${mNum}월 전 직원 전자서명(체크) 총괄 보관대장
           </h2>
-          <div style="font-size:11.5px; color:#475569; word-break:keep-all;">프로세스: ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 근무약사 전자서명(체크) 확정</div>
+          <div style="font-size:11.5px; color:#475569; word-break:keep-all;">프로세스: ① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전 직원(근무약사·일반직원) 전자서명(체크) 확정</div>
         </div>
 
         <table class="esign-schedule-table" style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:12px; border:1px solid #cbd5e1;">
           <thead>
             <tr style="background:#f1f5f9; color:#0f172a; font-weight:800;">
-              <th style="width:18%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">약사명</th>
-              <th style="width:14%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">근무일</th>
-              <th style="width:24%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">실근무시수</th>
+              <th style="width:22%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">성명 (직무)</th>
+              <th style="width:12%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">근무일</th>
+              <th style="width:22%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">실근무시수</th>
               <th style="width:16%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">승인</th>
               <th style="width:28%; border:1px solid #cbd5e1; padding:6px 4px; text-align:center; white-space:nowrap;">전자서명 일시</th>
             </tr>
@@ -3381,7 +3404,7 @@ window.ScheduleModule = (function () {
               const shortSigTime = (sig && sig.signedAt) ? sig.signedAt.slice(2, 16) : '';
               return `
                 <tr>
-                  <td style="border:1px solid #cbd5e1; padding:6px 4px; text-align:center; font-weight:800; white-space:nowrap;">${emp.name}</td>
+                  <td style="border:1px solid #cbd5e1; padding:6px 4px; text-align:center; font-weight:800; white-space:nowrap;">${emp.name} <span style="font-size:10.5px; color:#64748b; font-weight:600;">(${emp.role})</span></td>
                   <td style="border:1px solid #cbd5e1; padding:6px 4px; text-align:center; font-weight:700; white-space:nowrap;">${snap.totalWorkDays}일</td>
                   <td style="border:1px solid #cbd5e1; padding:6px 4px; text-align:center; font-weight:800; color:#1d4ed8; white-space:nowrap;">총 ${snap.totalNetHours}h</td>
                   <td style="border:1px solid #cbd5e1; padding:6px 4px; text-align:center; font-weight:700; color:${isApproved ? '#15803d' : '#d97706'}; white-space:nowrap;">${isApproved ? '✔ 완료' : '대기'}</td>
@@ -3394,7 +3417,7 @@ window.ScheduleModule = (function () {
       </div>
     `;
 
-    const detailCertsHtml = pharmacists.map(emp => {
+    const detailCertsHtml = targetList.map(emp => {
       const sig = sigMap[emp.id];
       return buildSingleSignatureCertHtml(emp, sig, yNum, mNum, statusObj, scheduleRecords);
     }).join('<div style="page-break-after:always;"></div>');
@@ -3402,10 +3425,10 @@ window.ScheduleModule = (function () {
     body.innerHTML = `
       <div style="border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px; padding-right:34px;">
         <span class="badge bg-primary font-bold" style="font-size:11px; padding:4px 9px; border-radius:7px;">
-          📜 약사 근로계약서 제3조 통합 보관대장
+          📜 근로계약서 제3조 통합 보관대장
         </span>
         <h3 style="font-size:16px; font-weight:800; color:#0f172a; margin:5px 0 8px 0; word-break:keep-all;">
-          ${yNum}년 ${mNum}월 근무약사 전자서명 보관대장 및 개별 확인서
+          ${yNum}년 ${mNum}월 전 직원 전자서명 보관대장 및 개별 확인서
         </h3>
         <button type="button" class="btn btn-primary btn-sm font-bold" onclick="ScheduleModule.printSignatureDocument('printable-monthly-esign-ledger', '${yNum}년_${mNum}월_365메디스타약국_전자서명보관대장')" style="border-radius:8px; padding:6px 14px; font-size:12px;">
           <i class="fas fa-print me-1"></i> 🖨️ 전체 보관대장 인쇄 / PDF 저장
@@ -3442,17 +3465,17 @@ window.ScheduleModule = (function () {
     body.innerHTML = `
       <div style="border-bottom:1.5px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px; padding-right:34px;">
         <span class="badge bg-dark font-bold" style="font-size:11px; padding:4px 9px; border-radius:7px;">
-          🗄️ 영구 전자보관 아카이브 (약사 계약서 제3조)
+          🗄️ 영구 전자보관 아카이브 (근로계약서 제3조)
         </span>
         <h3 style="font-size:16.5px; font-weight:800; color:#0f172a; margin:5px 0 0 0; word-break:keep-all;">
-          월별 근무약사 전자서명(체크) 보관함 전체 이력
+          월별 전 직원 전자서명(체크) 보관함 전체 이력
         </h3>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:10px;">
         ${monthKeys.map(mk => {
           const st = allStatusData[mk] || {};
-          const sigs = Object.values(st.signatures || {}).filter(s => s && s.signed && (!s.signerRole || s.signerRole.includes('약사')));
+          const sigs = Object.values(st.signatures || {}).filter(s => s && s.signed);
           const isMasterApproved = !!st.directorApproved;
           return `
             <div style="border:1.5px solid #cbd5e1; border-radius:12px; padding:12px 14px; background:#ffffff;">
@@ -3475,7 +3498,7 @@ window.ScheduleModule = (function () {
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
                 ${sigs.length === 0
-                  ? `<span class="text-muted" style="font-size:12px;">보관된 근무약사 전자서명 없음</span>`
+                  ? `<span class="text-muted" style="font-size:12px;">보관된 전자서명 없음</span>`
                   : sigs.map(s => `<span class="badge me-1 mb-1" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-size:11.5px; padding:4px 8px;">✍️ ${s.signerName} (${s.totalNetHours}h)</span>`).join('')
                 }
               </div>
