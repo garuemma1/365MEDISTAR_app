@@ -1,6 +1,6 @@
 /**
  * 📦 365메디스타약국 일반약 보관 위치 관리 모듈 (Medicine Location Module v7.0)
- * - 번호식 매대 구역 (1번 구역 ~ 12번 구역 + 카운터/냉장/창고 + 구역 자유 추가)
+ * - 번호식 매대 구역 (1번 구역 ~ 18번 구역 + 냉장고/창고/투약매대/이벤트코너/팝업코너 + 구역 자유 추가)
  * - 초기 엑셀 품목 DB (9,610품목) 기본 탑재 + 추가 엑셀/CSV 일괄 업로드 지원
  * - 코페이 POS(글자 전용) 보완용 현장 다중 사진(최대 5장) + 초성 검색 + 위치 이동 타임라인 추적
  */
@@ -33,7 +33,7 @@ window.MedicineLocationModule = (function () {
     return result;
   }
 
-  // 번호식 기본 매대 구역 (1번 ~ 12번 + 카운터/냉장고/창고)
+  // 번호식 기본 매대 구역 (1번 ~ 18번 + 냉장고/창고/투약매대/이벤트코너/팝업코너)
   const BASE_DEFAULT_ZONES = [
     { id: 'ZONE_1', name: '1번 구역', icon: 'fa-hashtag', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
     { id: 'ZONE_2', name: '2번 구역', icon: 'fa-hashtag', color: '#059669', bg: '#f0fdf4', border: '#86efac' },
@@ -47,14 +47,22 @@ window.MedicineLocationModule = (function () {
     { id: 'ZONE_10', name: '10번 구역', icon: 'fa-hashtag', color: '#65a30d', bg: '#f7fee7', border: '#d9f99d' },
     { id: 'ZONE_11', name: '11번 구역', icon: 'fa-hashtag', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
     { id: 'ZONE_12', name: '12번 구역', icon: 'fa-hashtag', color: '#059669', bg: '#f0fdf4', border: '#86efac' },
-    { id: 'ZONE_COUNTER', name: '카운터 매대', icon: 'fa-cash-register', color: '#1d4ed8', bg: '#dbeafe', border: '#93c5fd' },
+    { id: 'ZONE_13', name: '13번 구역', icon: 'fa-hashtag', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    { id: 'ZONE_14', name: '14번 구역', icon: 'fa-hashtag', color: '#7c3aed', bg: '#faf5ff', border: '#ddd6fe' },
+    { id: 'ZONE_15', name: '15번 구역', icon: 'fa-hashtag', color: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' },
+    { id: 'ZONE_16', name: '16번 구역', icon: 'fa-hashtag', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+    { id: 'ZONE_17', name: '17번 구역', icon: 'fa-hashtag', color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
+    { id: 'ZONE_18', name: '18번 구역', icon: 'fa-hashtag', color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
     { id: 'ZONE_REF', name: '❄️ 냉장고', icon: 'fa-snowflake', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-    { id: 'ZONE_STORAGE', name: '📦 창고/여분박스', icon: 'fa-boxes-stacked', color: '#dc2626', bg: '#fff1f2', border: '#fecdd3' }
+    { id: 'ZONE_STORAGE', name: '📦 창고', icon: 'fa-boxes-stacked', color: '#dc2626', bg: '#fff1f2', border: '#fecdd3' },
+    { id: 'ZONE_DISPENSE', name: '💊 투약매대', icon: 'fa-prescription-bottle-medical', color: '#1d4ed8', bg: '#dbeafe', border: '#93c5fd' },
+    { id: 'ZONE_EVENT', name: '🎉 이벤트코너', icon: 'fa-gift', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
+    { id: 'ZONE_POPUP', name: '✨ 팝업코너', icon: 'fa-star', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
   ];
 
   function getZones() {
     try {
-      const customRaw = localStorage.getItem('mds_custom_med_zones_v1');
+      const customRaw = localStorage.getItem('mds_custom_med_zones_v2');
       if (customRaw) {
         const parsed = JSON.parse(customRaw);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -79,7 +87,7 @@ window.MedicineLocationModule = (function () {
       border: '#bfdbfe'
     });
     try {
-      localStorage.setItem('mds_custom_med_zones_v1', JSON.stringify(zones));
+      localStorage.setItem('mds_custom_med_zones_v2', JSON.stringify(zones));
     } catch (e) {}
     render('module-content');
   }
@@ -263,7 +271,7 @@ window.MedicineLocationModule = (function () {
             <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">초기 엑셀 ${catalogCount.toLocaleString()}품목 탑재 완료</span>
           </h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-keep">
-            코페이 POS에서 지원하지 않는 <strong>매대 사진(원거리+근거리) · 번호식 매대 구역(1번~12번) · 창고 여분박스 위치</strong>를 실시간 공유합니다.
+            코페이 POS에서 지원하지 않는 <strong>매대 사진(원거리+근거리) · 번호식 매대 구역(1번~18번) · 냉장고/창고/투약매대/이벤트·팝업코너</strong>를 실시간 공유합니다.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -301,7 +309,7 @@ window.MedicineLocationModule = (function () {
           </div>
         </div>
 
-        <!-- 🎯 2. 번호식 구역별 퀵 필터 탭 (1번 구역 ~ 12번 구역 + 카운터/냉장고/창고) -->
+        <!-- 🎯 2. 번호식 구역별 퀵 필터 탭 (1번 구역 ~ 18번 구역 + 냉장고/창고/투약매대/이벤트코너/팝업코너) -->
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold whitespace-nowrap pt-2 border-t border-slate-100 dark:border-slate-800">
           <button type="button" onclick="MedicineLocationModule.filterCategory('ALL')" class="px-3 py-1.5 rounded-full text-xs font-black transition ${activeCategory === 'ALL' ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}">
             전체 위치등록 (${items.length})
@@ -337,7 +345,7 @@ window.MedicineLocationModule = (function () {
             </div>
             <div>
               <h3 id="med-modal-title" style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">일반약 보관 위치 등록</h3>
-              <p style="font-size:12px; color:#64748b; margin:2px 0 0 0;">매대 번호(1번~12번)와 현장 사진(원거리+근거리)을 등록하세요.</p>
+              <p style="font-size:12px; color:#64748b; margin:2px 0 0 0;">매대 번호(1번~18번) 및 특별 구역과 현장 사진(원거리+근거리)을 등록하세요.</p>
             </div>
           </div>
 
