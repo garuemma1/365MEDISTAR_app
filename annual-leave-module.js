@@ -442,14 +442,6 @@ window.AnnualLeaveModule = (function () {
               <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;"><i class="fas fa-list-alt text-primary me-2"></i>365메디스타약국 일반직원 연차 유급휴가 산정 대장 (약사·예비인력 제외)</h3>
               <span class="text-muted" style="font-size:13px;">📜 일반직원 표준 근로계약서(주 40시간 교대근무·월급제) 제7조·제9조 및 취업규칙 제13조 기준</span>
             </div>
-            <div class="d-flex gap-2 flex-wrap">
-              <a href="assets/365메디스타약국_일반직원_표준근로계약서.pdf" download="365메디스타약국_일반직원_표준근로계약서.pdf" class="btn btn-sm btn-outline-success font-bold" style="border-radius:10px; padding:6px 12px; font-size:12px; text-decoration:none;">
-                <i class="fas fa-file-pdf me-1"></i> 일반직원 근로계약서 PDF
-              </a>
-              <a href="assets/365메디스타약국_근무약사_표준근로계약서.pdf" download="365메디스타약국_근무약사_표준근로계약서.pdf" class="btn btn-sm btn-outline-primary font-bold" style="border-radius:10px; padding:6px 12px; font-size:12px; text-decoration:none;">
-                <i class="fas fa-file-pdf me-1"></i> 근무약사 근로계약서 PDF
-              </a>
-            </div>
           </div>
           <div class="table-responsive" style="border-radius:12px; overflow-x:auto; border:1px solid #e2e8f0;">
             <table class="data-table align-middle mb-0" style="font-size:13.5px; min-width:820px;">
