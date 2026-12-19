@@ -1,21 +1,18 @@
 /**
  * ⏳ 유효기간 임박 & 제약사/도매상 반품 대장 시스템 모듈 (ExpiryReturnsModule)
- * 365메가스타약국 HR/OPS 플랫폼 전용
- * - 조제실(전문약)/매대(일반약) 3~6개월 전 유효기간 임박약 전 직원 상시 등록
- * - 3단계 라이프사이클: ⏳ 임박대기 ➔ 📦 반품처리중 ➔ ✅ 반품완료/정산마감
+ * 365메디스타약국 HR/OPS 플랫폼 전용
+ * - 반품 예정 약품 전용 등록 (기간 필터 하나로 통일)
+ * - 4단계 파이프라인: 📦 ① 반품예정약 ➔ 📱 ② 문자발송 완료 ➔ 🔄 ③ 반품 처리중 ➔ ✅ ④ 반품 완료
  * - 도매상·제약사별 실시간 자동 집계 및 반품요청서 1초 복사/출력
- * - 132대 마스터 개발 대원칙 100% 준수 (Cloudinary 다중사진, Last-Write-Wins, 0.01초 N뱃지 연동)
  */
 if (typeof window.ExpiryReturnsModule === 'undefined') {
   window.ExpiryReturnsModule = (function () {
 
     // 모듈 내부 상태
-    let activeView = 'list';         // 'list' (전체 대장) | 'vendors' (도매상별 집계) | 'matrix' (D-Day 위험도)
-    let statusFilter = 'ACTIVE';     // 'ACTIVE' (진행중: 대기+처리중, 완료 제외) | 'PENDING_RETURN' | 'PROCESSING_RETURN' | 'COMPLETED' | 'ALL'
-    let smsFilter = 'ALL';           // 'ALL' | 'UNSENT' (문자 미발송) | 'SENT' (문자 완료)
+    let activeView = 'list';         // 'list' (전체 대장) | 'vendors' (도매상별 집계)
+    let statusFilter = 'ACTIVE';     // 'ACTIVE' (진행중: ①~③, 완료 제외) | 'PENDING_RETURN' | 'SMS_SENT' | 'PROCESSING_RETURN' | 'COMPLETED' | 'ALL'
     let drugTypeFilter = 'ALL';      // 'ALL' | 'OTC' | 'ETC'
     let vendorFilter = 'ALL';        // 'ALL' | 특정 거래처명
-    let periodFilter = 'ALL';        // 'ALL' | 'EXPIRED' | '3M' | '6M'
     let searchQuery = '';
     let searchDebounceTimer = null;
 
@@ -146,55 +143,21 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       const isDirector = currUser && currUser.role === '약국장';
       const allReturns = (window.SheetsSync.getExpiryReturns ? window.SheetsSync.getExpiryReturns() : []) || [];
 
-      // 전체 통계 연산
-      const pendingList = allReturns.filter(r => r.status === 'PENDING_RETURN');
+      // 4단계 통계 연산 (① 반품예정약 → ② 문자발송 완료 → ③ 반품 처리중 → ④ 반품 완료)
+      const pendingList = allReturns.filter(r => !r.status || r.status === 'PENDING_RETURN');
+      const smsSentList = allReturns.filter(r => r.status === 'SMS_SENT');
       const processingList = allReturns.filter(r => r.status === 'PROCESSING_RETURN');
       const completedList = allReturns.filter(r => r.status === 'COMPLETED');
 
-      // 🚨 3단계 조기경보 통계 연산 (미완료 대상: PENDING_RETURN, PROCESSING_RETURN)
+      // 진행중 전체 (완료 제외: ①~③)
       const activeReturns = allReturns.filter(r => r.status !== 'COMPLETED');
-
-      // 1단계: D-30 초긴급 & 만료
-      const criticalList = activeReturns.filter(r => {
-        const d = calculateExpiryDDay(r.expiryDate);
-        return d.status === 'EXPIRED' || d.status === 'CRITICAL';
-      });
-      const totalCriticalAmount = criticalList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
-
-      // 2단계: D-90 경고 (3개월 이내)
-      const urgentList = activeReturns.filter(r => {
-        const d = calculateExpiryDDay(r.expiryDate);
-        return d.status === 'URGENT';
-      });
-      const totalUrgentAmount = urgentList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
-
-      // 3단계: D-180 주의 (6개월 이내)
-      const warningList = activeReturns.filter(r => {
-        const d = calculateExpiryDDay(r.expiryDate);
-        return d.status === 'WARNING';
-      });
-      const totalWarningAmount = warningList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
-
-      const expiredCount = allReturns.filter(r => {
-        const d = calculateExpiryDDay(r.expiryDate);
-        return d.status === 'EXPIRED';
-      }).length;
-
-      const urgent3MCount = allReturns.filter(r => {
-        const d = calculateExpiryDDay(r.expiryDate);
-        return d.status === 'CRITICAL' || d.status === 'URGENT';
-      }).length;
+      const inProgressCount = smsSentList.length + processingList.length;
 
       const totalPendingAmount = pendingList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
+      const totalSmsSentAmount = smsSentList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
       const totalProcessingAmount = processingList.reduce((sum, r) => sum + parseVal(r.estimatedReturnAmount), 0);
-      const totalActiveAmount = totalPendingAmount + totalProcessingAmount;
+      const totalActiveAmount = totalPendingAmount + totalSmsSentAmount + totalProcessingAmount;
       const totalSettledAmount = completedList.reduce((sum, r) => sum + parseVal(r.actualSettledAmount || r.estimatedReturnAmount), 0);
-
-      // 📱 담당자 반품요청 문자 발송 체크 통계 (진행중 건 기준)
-      const activeSmsSentCount = activeReturns.filter(r => !!r.smsSent).length;
-      const activeSmsUnsentCount = activeReturns.length - activeSmsSentCount;
-      const procSmsSentCount = processingList.filter(r => !!r.smsSent).length;
-      const procSmsUnsentCount = processingList.length - procSmsSentCount;
 
       // 고유 거래처 목록 추출
       const vendorSet = new Set();
@@ -210,16 +173,14 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xl">⏳</span>
                 <h2 class="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                  유효기간 임박 & 제약사 반품 대장
+                  유효기간 & 제약사 반품 대장
                 </h2>
-                ${criticalList.length > 0 ? `
-                  <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-red-600 text-white font-black border border-red-700 shadow-sm">
-                    🚨 1개월이내·만료 ${criticalList.length}건
-                  </span>
-                ` : ''}
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-extrabold border border-slate-200">
+                  진행중 ${activeReturns.length}건 (예정 ${pendingList.length} · 진행 ${inProgressCount})
+                </span>
               </div>
               <p class="text-xs text-slate-500 dark:text-slate-400 break-keep">
-                진행 중인 반품 약품만 기본 표시되며, 정산이 끝난 약품은 우측 <strong>[③ 반품·정산 완료 보관함]</strong>으로 자동 분리됩니다.
+                반품할 약만 등록하여 <strong>① 반품예정약 ➔ ② 문자발송 ➔ ③ 반품 처리중 ➔ ④ 반품 완료</strong> 순으로 관리합니다.
               </p>
             </div>
 
@@ -231,7 +192,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                 class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-blue-700 to-indigo-800 hover:from-blue-800 hover:to-indigo-900 text-white shadow-md transition transform active:scale-95 whitespace-nowrap"
               >
                 <i class="fas fa-plus-circle"></i>
-                <span>+ 임박약 / 반품 등록</span>
+                <span>+ 반품예정약 등록</span>
               </button>
 
               <button
@@ -246,33 +207,16 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
             </div>
           </div>
 
-          <!-- 2. 한눈에 보는 반품 진행 단계 카드 (진행중 vs 완료 별도 분리) -->
+          <!-- 2. 한눈에 보는 4단계 반품 파이프라인 카드 (예정 → 문자발송 → 처리중 → 완료보관함) -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <!-- 진행중 전체 (기본 화면) -->
-            <div 
-              onclick="ExpiryReturnsModule.setStatusFilter('ACTIVE')" 
-              class="cursor-pointer bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border ${statusFilter === 'ACTIVE' ? 'border-2 border-slate-800 ring-2 ring-slate-400/40 bg-slate-50' : 'border-slate-200'} shadow-sm hover:shadow transition"
-            >
-              <div class="flex items-center justify-between text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
-                <span>📋 진행중 전체</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-bold">완료제외</span>
-              </div>
-              <div class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                ${activeReturns.length}<span class="text-xs font-normal ml-0.5">건</span>
-              </div>
-              <div class="text-[11px] font-semibold text-slate-500 mt-1 truncate">
-                대기 ${pendingList.length}건 + 처리중 ${processingList.length}건 (${formatKRW(totalActiveAmount)})
-              </div>
-            </div>
-
-            <!-- 1단계: 임박·반품대기 -->
+            <!-- 1단계: 반품예정약 -->
             <div 
               onclick="ExpiryReturnsModule.setStatusFilter('${statusFilter === 'PENDING_RETURN' ? 'ACTIVE' : 'PENDING_RETURN'}')" 
               class="cursor-pointer bg-amber-50/70 dark:bg-amber-950/30 p-3.5 sm:p-4 rounded-2xl border border-amber-200 dark:border-amber-900/60 shadow-sm hover:shadow transition ${statusFilter === 'PENDING_RETURN' ? 'ring-2 ring-amber-500 bg-amber-100/80' : ''}"
             >
-              <div class="flex items-center justify-between text-xs font-bold text-amber-800 dark:text-amber-300 mb-1">
-                <span>⏳ ① 임박·반품대기</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900/60">수거전</span>
+              <div class="flex items-center justify-between text-xs font-extrabold text-amber-800 dark:text-amber-300 mb-1">
+                <span>📦 ① 반품예정약</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900/60">연락전</span>
               </div>
               <div class="text-xl sm:text-2xl font-black text-amber-900 dark:text-amber-100">
                 ${pendingList.length}<span class="text-xs font-normal ml-0.5">건</span>
@@ -282,45 +226,62 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
               </div>
             </div>
 
-            <!-- 2단계: 반품처리중 (담당자 문자 체크 현황 표시) -->
+            <!-- 2단계: 문자발송 완료 (반품진행중) -->
+            <div 
+              onclick="ExpiryReturnsModule.setStatusFilter('${statusFilter === 'SMS_SENT' ? 'ACTIVE' : 'SMS_SENT'}')" 
+              class="cursor-pointer bg-indigo-50/70 dark:bg-indigo-950/30 p-3.5 sm:p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 shadow-sm hover:shadow transition ${statusFilter === 'SMS_SENT' ? 'ring-2 ring-indigo-500 bg-indigo-100/80' : ''}"
+            >
+              <div class="flex items-center justify-between text-xs font-extrabold text-indigo-800 dark:text-indigo-300 mb-1">
+                <span>📱 ② 문자발송 완료</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-200/80 dark:bg-indigo-900/60">진행·수거대기</span>
+              </div>
+              <div class="text-xl sm:text-2xl font-black text-indigo-900 dark:text-indigo-100">
+                ${smsSentList.length}<span class="text-xs font-normal ml-0.5">건</span>
+              </div>
+              <div class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 mt-1 truncate">
+                예상 ${formatKRW(totalSmsSentAmount)}
+              </div>
+            </div>
+
+            <!-- 3단계: 반품 처리중 (반품진행중) -->
             <div 
               onclick="ExpiryReturnsModule.setStatusFilter('${statusFilter === 'PROCESSING_RETURN' ? 'ACTIVE' : 'PROCESSING_RETURN'}')" 
               class="cursor-pointer bg-blue-50/70 dark:bg-blue-950/30 p-3.5 sm:p-4 rounded-2xl border border-blue-200 dark:border-blue-900/60 shadow-sm hover:shadow transition ${statusFilter === 'PROCESSING_RETURN' ? 'ring-2 ring-blue-500 bg-blue-100/80' : ''}"
             >
-              <div class="flex items-center justify-between text-xs font-bold text-blue-800 dark:text-blue-300 mb-1">
-                <span>📦 ② 반품처리중</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-200/80 dark:bg-blue-900/60">정산대기</span>
+              <div class="flex items-center justify-between text-xs font-extrabold text-blue-800 dark:text-blue-300 mb-1">
+                <span>🔄 ③ 반품 처리중</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-200/80 dark:bg-blue-900/60">진행·정산대기</span>
               </div>
               <div class="text-xl sm:text-2xl font-black text-blue-900 dark:text-blue-100">
                 ${processingList.length}<span class="text-xs font-normal ml-0.5">건</span>
               </div>
-              <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400 mt-1 truncate">
-                📱문자완료 ${procSmsSentCount}건 · ⬜미발송 ${procSmsUnsentCount}건
+              <div class="text-[11px] font-semibold text-blue-700 dark:text-blue-400 mt-1 truncate">
+                예상 ${formatKRW(totalProcessingAmount)}
               </div>
             </div>
 
-            <!-- 3단계: 반품·정산 완료 (별도 분리 보관함) -->
+            <!-- 4단계: 반품 완료 (별도 보관함) -->
             <div 
               onclick="ExpiryReturnsModule.setStatusFilter('${statusFilter === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED'}')" 
               class="cursor-pointer bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 sm:p-4 rounded-2xl border-2 border-dashed border-emerald-300 dark:border-emerald-800 shadow-sm hover:shadow transition ${statusFilter === 'COMPLETED' ? 'ring-2 ring-emerald-500 bg-emerald-100/80 border-solid' : ''}"
             >
-              <div class="flex items-center justify-between text-xs font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                <span>✅ ③ 반품·정산 완료</span>
+              <div class="flex items-center justify-between text-xs font-extrabold text-emerald-800 dark:text-emerald-300 mb-1">
+                <span>✅ ④ 반품 완료</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-200/80 text-emerald-900 font-extrabold">별도보관함</span>
               </div>
               <div class="text-xl sm:text-2xl font-black text-emerald-900 dark:text-emerald-100">
                 ${completedList.length}<span class="text-xs font-normal ml-0.5">건</span>
               </div>
               <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1 truncate">
-                클릭 시 완료 내역 열람 (${formatKRW(totalSettledAmount)})
+                완료 정산액 ${formatKRW(totalSettledAmount)}
               </div>
             </div>
           </div>
 
-          <!-- 3. 심플 통합 필터 바 (D-Day 신호등 + 문자발송 체크 필터 + 검색) -->
+          <!-- 3. 심플 통합 필터 바 (기간·문자 중복 필터 제거, 하나로 통일) -->
           <div class="bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
             
-            <!-- 상단: 뷰 모드 전환 & 검색창 -->
+            <!-- 상단: 뷰 모드 전환 (2개) & 검색창 -->
             <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
               <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                 <button
@@ -336,13 +297,6 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                   class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${activeView === 'vendors' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}"
                 >
                   <i class="fas fa-building mr-1"></i> 도매상·제약사별 집계 뷰
-                </button>
-                <button
-                  type="button"
-                  onclick="ExpiryReturnsModule.setView('matrix')"
-                  class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${activeView === 'matrix' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}"
-                >
-                  <i class="fas fa-calendar-check mr-1"></i> D-Day 위험도 매트릭스
                 </button>
               </div>
 
@@ -361,48 +315,22 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
               </div>
             </div>
 
-            <!-- 하단: 유효기간 신호등 & 담당자 문자발송 여부 & 구분/거래처 필터 (중복 상태칩 제거) -->
+            <!-- 하단: 진행중 전체 / 약품 구분 / 거래처 필터 -->
             <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar py-0.5 text-xs">
-              
-              <!-- 유효기간 신호등 필터 -->
-              <span class="text-[11px] font-extrabold text-slate-500 pl-1">📅 유효기간:</span>
-              <button onclick="ExpiryReturnsModule.setPeriodFilter('ALL')" class="px-2.5 py-1 rounded-lg font-bold border transition ${periodFilter === 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'}">
-                전체기한
-              </button>
-              <button onclick="ExpiryReturnsModule.setPeriodFilter('${periodFilter === 'CRITICAL' ? 'ALL' : 'CRITICAL'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${periodFilter === 'CRITICAL' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200'}">
-                🔴 1개월이내·만료 (${criticalList.length})
-              </button>
-              <button onclick="ExpiryReturnsModule.setPeriodFilter('${periodFilter === 'URGENT' ? 'ALL' : 'URGENT'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${periodFilter === 'URGENT' ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 text-amber-800 border-amber-200'}">
-                🟠 3개월이내 (${urgentList.length})
-              </button>
-              <button onclick="ExpiryReturnsModule.setPeriodFilter('${periodFilter === 'WARNING' ? 'ALL' : 'WARNING'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${periodFilter === 'WARNING' ? 'bg-yellow-400 text-yellow-950 border-yellow-500' : 'bg-yellow-50 text-yellow-800 border-yellow-200'}">
-                🟡 6개월이내 (${warningList.length})
-              </button>
-
-              <span class="text-slate-300 mx-0.5">|</span>
-
-              <!-- 📱 담당자 반품요청 문자 체크 필터 -->
-              <span class="text-[11px] font-extrabold text-slate-500">📱 담당자문자:</span>
-              <button onclick="ExpiryReturnsModule.setSmsFilter('ALL')" class="px-2.5 py-1 rounded-lg font-bold border transition ${smsFilter === 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'}">
-                전체
-              </button>
-              <button onclick="ExpiryReturnsModule.setSmsFilter('${smsFilter === 'UNSENT' ? 'ALL' : 'UNSENT'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${smsFilter === 'UNSENT' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-200'}">
-                ⬜ 문자 미발송 (${activeSmsUnsentCount})
-              </button>
-              <button onclick="ExpiryReturnsModule.setSmsFilter('${smsFilter === 'SENT' ? 'ALL' : 'SENT'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${smsFilter === 'SENT' ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50 text-blue-700 border-blue-200'}">
-                ✅ 문자 완료 (${activeSmsSentCount})
+              <button onclick="ExpiryReturnsModule.setStatusFilter('ACTIVE')" class="px-2.5 py-1 rounded-lg font-extrabold border transition ${statusFilter === 'ACTIVE' ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'}">
+                📋 진행중 전체 (${activeReturns.length})
               </button>
 
               <span class="text-slate-300 mx-0.5">|</span>
 
               <!-- 약품 구분 필터 -->
-              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('ALL')" class="px-2 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'ALL' ? 'bg-slate-700 text-white border-slate-700' : 'bg-slate-50 text-slate-600 border-slate-200'}">
+              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('ALL')" class="px-2.5 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'ALL' ? 'bg-slate-700 text-white border-slate-700' : 'bg-slate-50 text-slate-600 border-slate-200'}">
                 전체약
               </button>
-              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('${drugTypeFilter === 'OTC' ? 'ALL' : 'OTC'}')" class="px-2 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'OTC' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-blue-700 border-slate-200'}">
+              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('${drugTypeFilter === 'OTC' ? 'ALL' : 'OTC'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'OTC' ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-blue-700 border-slate-200'}">
                 💊일반약
               </button>
-              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('${drugTypeFilter === 'ETC' ? 'ALL' : 'ETC'}')" class="px-2 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'ETC' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-emerald-700 border-slate-200'}">
+              <button onclick="ExpiryReturnsModule.setDrugTypeFilter('${drugTypeFilter === 'ETC' ? 'ALL' : 'ETC'}')" class="px-2.5 py-1 rounded-lg font-bold border transition ${drugTypeFilter === 'ETC' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-emerald-700 border-slate-200'}">
                 💉전문약
               </button>
 
@@ -424,7 +352,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
           <!-- 완료 내역 보관함 열람 안내 배너 (완료 탭 클릭 시에만 표시) -->
           ${statusFilter === 'COMPLETED' ? `
             <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 px-4 py-2.5 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs font-bold">
-              <span>✅ 현재 <strong>[③ 반품·정산 완료 별도 보관함]</strong>을 보고 계십니다. (총 ${completedList.length}건 완료)</span>
+              <span>✅ 현재 <strong>[④ 반품 완료 별도 보관함]</strong>을 보고 계십니다. (총 ${completedList.length}건 완료)</span>
               <button type="button" onclick="ExpiryReturnsModule.setStatusFilter('ACTIVE')" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs">
                 📋 진행중 반품 목록으로 돌아가기
               </button>
@@ -450,34 +378,20 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       // [1] 필터링
       let filtered = allReturns.filter(item => {
         if (!item) return false;
+        const itemStatus = item.status || 'PENDING_RETURN';
 
-        // 상태 필터 ('ACTIVE' = 완료된 건은 별도로 빼고 진행중 건만 표시)
+        // 상태 필터 ('ACTIVE' = 완료된 건은 별도로 빼고 진행중 ①~③만 표시)
         if (statusFilter === 'ACTIVE') {
-          if (item.status === 'COMPLETED') return false;
-        } else if (statusFilter !== 'ALL' && item.status !== statusFilter) {
+          if (itemStatus === 'COMPLETED') return false;
+        } else if (statusFilter !== 'ALL' && itemStatus !== statusFilter) {
           return false;
         }
-
-        // 📱 담당자 반품요청 문자 발송 여부 필터
-        if (smsFilter === 'SENT' && !item.smsSent) return false;
-        if (smsFilter === 'UNSENT' && (item.smsSent || item.status === 'COMPLETED')) return false;
 
         // 약품 구분 필터
         if (drugTypeFilter !== 'ALL' && item.drugType !== drugTypeFilter) return false;
 
         // 거래처 필터
         if (vendorFilter !== 'ALL' && item.vendor !== vendorFilter) return false;
-
-        // 유효기간 기간 필터 (3단계 조기경보 지원)
-        if (periodFilter !== 'ALL') {
-          const dday = calculateExpiryDDay(item.expiryDate);
-          if (periodFilter === 'CRITICAL' && dday.status !== 'CRITICAL' && dday.status !== 'EXPIRED') return false;
-          if (periodFilter === 'URGENT' && dday.status !== 'URGENT') return false;
-          if (periodFilter === 'WARNING' && dday.status !== 'WARNING') return false;
-          if (periodFilter === 'EXPIRED' && dday.status !== 'EXPIRED') return false;
-          if (periodFilter === '3M' && dday.status !== 'CRITICAL' && dday.status !== 'URGENT' && dday.status !== 'EXPIRED') return false;
-          if (periodFilter === '6M' && dday.days > 180) return false;
-        }
 
         // 검색어 필터
         if (searchQuery) {
@@ -501,8 +415,6 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
 
       if (activeView === 'vendors') {
         return renderVendorGroupView(filtered, isDirector);
-      } else if (activeView === 'matrix') {
-        return renderMatrixView(filtered, isDirector);
       } else {
         return renderListView(filtered, isDirector);
       }
@@ -542,34 +454,36 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       `;
     }
 
-    // 개별 카드 렌더링 (단일 품목 카드)
+    // 개별 카드 렌더링 (단일 품목 카드 - 4단계 반품 파이프라인)
     function renderReturnCard(item, isDirector) {
-      const dday = calculateExpiryDDay(item.expiryDate);
       const isOTC = item.drugType === 'OTC';
       const photos = Array.isArray(item.photos) ? item.photos : [];
+      const curStatus = item.status || 'PENDING_RETURN';
 
-      // 상태별 뱃지 (클릭 시 즉시 단계/상세 수정 모달 오픈)
+      // 4단계 상태별 뱃지 (클릭 시 즉시 단계/상세 수정 모달 오픈)
       let statusBadge = '';
-      if (item.status === 'PENDING_RETURN') {
-        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">⏳ 1단계: 임박/반품대기</span>`;
-      } else if (item.status === 'PROCESSING_RETURN') {
-        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-900 border border-blue-300">📦 2단계: 반품처리중</span>`;
-      } else if (item.status === 'COMPLETED') {
-        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">✅ 3단계: 정산완료</span>`;
+      if (curStatus === 'PENDING_RETURN') {
+        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">📦 ① 반품예정약</span>`;
+      } else if (curStatus === 'SMS_SENT') {
+        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-300">📱 ② 문자발송 완료</span>`;
+      } else if (curStatus === 'PROCESSING_RETURN') {
+        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-900 border border-blue-300">🔄 ③ 반품 처리중</span>`;
+      } else if (curStatus === 'COMPLETED') {
+        statusBadge = `<span onclick="ExpiryReturnsModule.openEditModal('${item.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:opacity-80 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">✅ ④ 반품 완료</span>`;
       }
 
       return `
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3 relative group">
           
-          <!-- 상단: 구분/D-Day & 상태 -->
+          <!-- 상단: 구분/유효기간 & 상태 -->
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-1 flex-wrap">
               <div class="flex items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-md text-[10.5px] font-extrabold ${isOTC ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
                   ${isOTC ? '💊 일반약' : '💉 전문약'}
                 </span>
-                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${dday.badgeClass}">
-                  ${dday.label}
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                  📅 ${escapeHTML(item.expiryDate || '유효기간 미정')}
                 </span>
               </div>
               <div>${statusBadge}</div>
@@ -619,35 +533,13 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                   ${formatKRW(item.estimatedReturnAmount)}
                 </span>
               </div>
-              ${item.status === 'COMPLETED' ? `
+              ${curStatus === 'COMPLETED' ? `
                 <div class="flex items-center justify-between font-black text-emerald-700 dark:text-emerald-400">
                   <span>실제 정산액:</span>
                   <span>${formatKRW(item.actualSettledAmount || item.estimatedReturnAmount)}</span>
                 </div>
               ` : ''}
             </div>
-
-            <!-- 📱 담당자 반품요청 문자 완료 체크란 (1단계 대기 / 2단계 처리중 카드에서 원클릭 체크) -->
-            ${item.status !== 'COMPLETED' ? `
-              <div
-                onclick="ExpiryReturnsModule.toggleSmsSent('${item.id}')"
-                title="클릭하면 담당자에게 반품요청 문자를 보냈는지 체크/해제할 수 있습니다"
-                class="cursor-pointer select-none px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 text-xs font-extrabold ${item.smsSent ? 'bg-blue-50/90 border-blue-300 text-blue-800 dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-200' : 'bg-rose-50/70 hover:bg-rose-100/70 border-rose-200 text-rose-700 dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-300'}"
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <input
-                    type="checkbox"
-                    ${item.smsSent ? 'checked' : ''}
-                    onclick="event.stopPropagation(); ExpiryReturnsModule.toggleSmsSent('${item.id}')"
-                    class="w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0"
-                  >
-                  <span class="truncate">📱 담당자 반품요청 문자</span>
-                </div>
-                <span class="px-2 py-0.5 rounded-md text-[10.5px] font-black shrink-0 ${item.smsSent ? 'bg-blue-600 text-white' : 'bg-white text-rose-600 border border-rose-200'}">
-                  ${item.smsSent ? `✅ 완료${item.smsSentAt ? ' (' + escapeHTML(item.smsSentAt) + ')' : ''}` : '⬜ 미발송'}
-                </span>
-              </div>
-            ` : ''}
 
             <!-- 사진 썸네일 그리드 (규칙 120 - 최대 5장 전역 라이트박스 갤러리) -->
             ${photos.length > 0 ? `
@@ -677,47 +569,71 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
               </p>
             ` : ''}
 
-            <!-- 인계 및 정산 상태 이력 정보 -->
+            <!-- 진행 이력 정보 (문자발송 / 수거인계 / 정산완료) -->
+            ${item.smsSentAt ? `
+              <div class="text-[11px] text-indigo-600 font-semibold leading-tight">
+                📱 <strong>문자발송:</strong> ${escapeHTML(item.smsSentAt)}
+              </div>
+            ` : ''}
             ${item.returnHandoverDate ? `
-              <div class="text-[11px] text-slate-400 leading-tight">
-                🚚 <strong>인계:</strong> ${escapeHTML(item.returnHandoverDate)} (${escapeHTML(item.returnCollector || '영업담당')})
+              <div class="text-[11px] text-blue-600 font-semibold leading-tight">
+                🚚 <strong>수거·인계:</strong> ${escapeHTML(item.returnHandoverDate)} (${escapeHTML(item.returnCollector || '영업담당')})
               </div>
             ` : ''}
             ${item.settledDate ? `
               <div class="text-[11px] text-emerald-600 font-semibold leading-tight">
-                💳 <strong>정산완료:</strong> ${escapeHTML(item.settledDate)}
+                💳 <strong>반품완료:</strong> ${escapeHTML(item.settledDate)}
               </div>
             ` : ''}
           </div>
 
-          <!-- 하단: 작성자 정보 & 약국장/담당자 액션 컨트롤러 -->
+          <!-- 하단: 작성자 정보 & 4단계 액션 컨트롤러 -->
           <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
             <div class="flex items-center justify-between text-[11px] text-slate-400">
               <span>등록: ${escapeHTML(item.registeredBy || '직원')} (${escapeHTML(item.registeredByRole || '직원')})</span>
               <span>${escapeHTML(item.createdAt || '')}</span>
             </div>
 
-            <!-- 상태 전환 버튼 그룹 (이전 단계 복원 & 다음 단계 진행 & 수정) -->
+            <!-- 4단계 상태 전환 버튼 그룹 -->
             <div class="flex items-center gap-1.5 pt-1 flex-wrap">
-              ${item.status === 'PENDING_RETURN' ? `
+              ${curStatus === 'PENDING_RETURN' ? `
+                <button
+                  type="button"
+                  onclick="ExpiryReturnsModule.markSmsSentAndCopy('${item.id}')"
+                  class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
+                >
+                  <i class="fas fa-paper-plane"></i>
+                  <span>📱 문자보내기 (②진행)</span>
+                </button>
+              ` : ''}
+
+              ${curStatus === 'SMS_SENT' ? `
+                <button
+                  type="button"
+                  onclick="ExpiryReturnsModule.revertToPending('${item.id}')"
+                  class="py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition whitespace-nowrap"
+                  title="1단계(반품예정약)로 되돌리기"
+                >
+                  ◀ ①예정
+                </button>
                 <button
                   type="button"
                   onclick="ExpiryReturnsModule.openHandoverModal('${item.id}')"
                   class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <i class="fas fa-truck"></i>
-                  <span>📦 반품 수거/인계</span>
+                  <span>🔄 수거·처리중 전환</span>
                 </button>
               ` : ''}
 
-              ${item.status === 'PROCESSING_RETURN' ? `
+              ${curStatus === 'PROCESSING_RETURN' ? `
                 <button
                   type="button"
-                  onclick="ExpiryReturnsModule.revertToPending('${item.id}')"
-                  class="py-1.5 px-2.5 rounded-xl text-[11.5px] font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition whitespace-nowrap flex items-center justify-center gap-1"
-                  title="반품 수거/인계 취소 후 1단계(임박/반품대기)로 되돌리기"
+                  onclick="ExpiryReturnsModule.revertToSmsSent('${item.id}')"
+                  class="py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition whitespace-nowrap"
+                  title="2단계(문자발송 완료)로 되돌리기"
                 >
-                  <span>◀ 1단계 대기로</span>
+                  ◀ ②문자
                 </button>
                 <button
                   type="button"
@@ -725,26 +641,26 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                   class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <i class="fas fa-check-circle"></i>
-                  <span>✅ 반품정산 확정</span>
+                  <span>✅ 반품 완료 처리</span>
                 </button>
               ` : ''}
 
-              ${item.status === 'COMPLETED' ? `
+              ${curStatus === 'COMPLETED' ? `
                 <button
                   type="button"
                   onclick="ExpiryReturnsModule.revertToProcessing('${item.id}')"
                   class="flex-1 py-1.5 px-2 rounded-xl text-[11.5px] font-extrabold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition whitespace-nowrap flex items-center justify-center gap-1"
-                  title="정산 취소 후 2단계(반품처리중)로 복원"
+                  title="정산 취소 후 3단계(반품 처리중)로 복원"
                 >
-                  <span>◀ 2단계 처리중</span>
+                  <span>◀ ③ 처리중으로</span>
                 </button>
                 <button
                   type="button"
                   onclick="ExpiryReturnsModule.revertToPending('${item.id}')"
                   class="py-1.5 px-2 rounded-xl text-[11.5px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition whitespace-nowrap"
-                  title="1단계(임박/반품대기)로 복원"
+                  title="1단계(반품예정약)로 복원"
                 >
-                  <span>◀ 1단계 대기</span>
+                  <span>◀ ① 예정으로</span>
                 </button>
               ` : ''}
 
@@ -793,6 +709,8 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
             items: [],
             pendingCount: 0,
             pendingAmount: 0,
+            smsSentCount: 0,
+            smsSentAmount: 0,
             processingCount: 0,
             processingAmount: 0,
             completedCount: 0,
@@ -807,13 +725,17 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
         const amt = parseVal(item.estimatedReturnAmount);
         g.totalAmount += amt;
 
-        if (item.status === 'PENDING_RETURN') {
+        const st = item.status || 'PENDING_RETURN';
+        if (st === 'PENDING_RETURN') {
           g.pendingCount++;
           g.pendingAmount += amt;
-        } else if (item.status === 'PROCESSING_RETURN') {
+        } else if (st === 'SMS_SENT') {
+          g.smsSentCount++;
+          g.smsSentAmount += amt;
+        } else if (st === 'PROCESSING_RETURN') {
           g.processingCount++;
           g.processingAmount += amt;
-        } else if (item.status === 'COMPLETED') {
+        } else if (st === 'COMPLETED') {
           g.completedCount++;
           g.completedAmount += parseVal(item.actualSettledAmount || item.estimatedReturnAmount);
         }
@@ -865,21 +787,26 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                   </button>
                 </div>
 
-                <!-- 3대 상태별 집계 칩 -->
-                <div class="grid grid-cols-3 gap-2 text-center">
-                  <div class="bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200/80">
-                    <div class="text-[10.5px] font-bold text-amber-800">⏳ 대기</div>
-                    <div class="text-sm sm:text-base font-black text-amber-900">${g.pendingCount}건</div>
+                <!-- 4단계 상태별 집계 칩 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div class="bg-amber-50 dark:bg-amber-950/30 p-2 rounded-xl border border-amber-200/80">
+                    <div class="text-[10.5px] font-bold text-amber-800">📦 ① 예정</div>
+                    <div class="text-sm font-black text-amber-900">${g.pendingCount}건</div>
                     <div class="text-[10px] text-amber-700 truncate">${formatKRW(g.pendingAmount)}</div>
                   </div>
-                  <div class="bg-blue-50 dark:bg-blue-950/30 p-2.5 rounded-xl border border-blue-200/80">
-                    <div class="text-[10.5px] font-bold text-blue-800">📦 처리중</div>
-                    <div class="text-sm sm:text-base font-black text-blue-900">${g.processingCount}건</div>
+                  <div class="bg-indigo-50 dark:bg-indigo-950/30 p-2 rounded-xl border border-indigo-200/80">
+                    <div class="text-[10.5px] font-bold text-indigo-800">📱 ② 문자</div>
+                    <div class="text-sm font-black text-indigo-900">${g.smsSentCount}건</div>
+                    <div class="text-[10px] text-indigo-700 truncate">${formatKRW(g.smsSentAmount)}</div>
+                  </div>
+                  <div class="bg-blue-50 dark:bg-blue-950/30 p-2 rounded-xl border border-blue-200/80">
+                    <div class="text-[10.5px] font-bold text-blue-800">🔄 ③ 처리중</div>
+                    <div class="text-sm font-black text-blue-900">${g.processingCount}건</div>
                     <div class="text-[10px] text-blue-700 truncate">${formatKRW(g.processingAmount)}</div>
                   </div>
-                  <div class="bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-xl border border-emerald-200/80">
-                    <div class="text-[10.5px] font-bold text-emerald-800">✅ 정산완료</div>
-                    <div class="text-sm sm:text-base font-black text-emerald-900">${g.completedCount}건</div>
+                  <div class="bg-emerald-50 dark:bg-emerald-950/30 p-2 rounded-xl border border-emerald-200/80">
+                    <div class="text-[10.5px] font-bold text-emerald-800">✅ ④ 완료</div>
+                    <div class="text-sm font-black text-emerald-900">${g.completedCount}건</div>
                     <div class="text-[10px] text-emerald-700 truncate">${formatKRW(g.completedAmount)}</div>
                   </div>
                 </div>
@@ -887,7 +814,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                 <!-- 세부 품목 아코디언 / 목록 요약 -->
                 <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   ${g.items.map(i => {
-                    const dday = calculateExpiryDDay(i.expiryDate);
+                    const st = i.status || 'PENDING_RETURN';
                     return `
                       <div onclick="ExpiryReturnsModule.openEditModal('${i.id}')" title="클릭하여 진행 단계 및 상세 내역 수정" class="cursor-pointer hover:bg-blue-50/60 dark:hover:bg-slate-800 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-xs border border-slate-100 dark:border-slate-700/50 transition">
                         <div class="min-w-0 pr-2">
@@ -896,7 +823,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                             <i class="fas fa-edit text-[10px] text-slate-400"></i>
                           </div>
                           <div class="text-[10.5px] text-slate-400">
-                            ${i.qty}${escapeHTML(i.unit || '개')} • 만료: ${escapeHTML(i.expiryDate)} (${dday.label})
+                            ${i.qty}${escapeHTML(i.unit || '개')} • 유효기간: ${escapeHTML(i.expiryDate || '미정')}
                           </div>
                         </div>
                         <div class="text-right shrink-0">
@@ -904,9 +831,10 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                             ${formatKRW(i.estimatedReturnAmount)}
                           </span>
                           <div>
-                            ${i.status === 'PENDING_RETURN' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">1단계 대기</span>' : ''}
-                            ${i.status === 'PROCESSING_RETURN' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-bold">2단계 처리중</span>' : ''}
-                            ${i.status === 'COMPLETED' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold">3단계 완료</span>' : ''}
+                            ${st === 'PENDING_RETURN' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">① 반품예정</span>' : ''}
+                            ${st === 'SMS_SENT' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 font-bold">② 문자완료</span>' : ''}
+                            ${st === 'PROCESSING_RETURN' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-bold">③ 처리중</span>' : ''}
+                            ${st === 'COMPLETED' ? '<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold">④ 완료</span>' : ''}
                           </div>
                         </div>
                       </div>
@@ -1450,21 +1378,46 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       render();
     }
 
-    function revertToProcessing(id) {
-      if (!confirm('해당 건을 다시 [📦 2단계: 반품처리중] 상태로 되돌리시겠습니까?')) return;
-      window.SheetsSync.updateExpiryReturnStatus(id, 'PROCESSING_RETURN', {
-        actualSettledAmount: 0,
-        settledDate: ''
+    // 📱 1단계(반품예정약) ➔ 2단계(문자발송 완료) 전환 + 도매상 반품요청 문자 자동 복사
+    function markSmsSentAndCopy(id) {
+      const allReturns = window.SheetsSync.getExpiryReturns() || [];
+      const item = allReturns.find(r => String(r.id) === String(id));
+      if (!item) return;
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const sentTimeStr = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      const specStr = item.spec ? ` (${item.spec})` : '';
+      const smsText =
+        `[365메디스타약국] 반품 수거 요청\n` +
+        `${item.vendor || '담당자'}님 안녕하세요, 365메디스타약국입니다.\n` +
+        `아래 품목 반품 수거 요청드립니다.\n\n` +
+        `• 품목명: ${item.drugName}${specStr}\n` +
+        `• 수량: ${item.qty || 1}${item.unit || '개'}\n` +
+        `• 유효기간: ${item.expiryDate || '확인요망'}\n\n` +
+        `방문 시 반품 수거 부탁드립니다. (문의: 031-853-1817)`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(smsText).catch(() => {});
+      }
+
+      window.SheetsSync.updateExpiryReturnStatus(id, 'SMS_SENT', {
+        smsSent: true,
+        smsSentAt: sentTimeStr
       });
+
       render();
       if (window.App && typeof window.App.showToast === 'function') {
-        window.App.showToast('📦 [2단계: 반품처리중] 상태로 복원되었습니다.');
+        window.App.showToast(`📱 [${item.drugName}] 반품요청 문자가 복사되었으며 ② 문자발송 완료로 이동했습니다!`);
+      } else {
+        alert(`📱 [${item.drugName}] 반품요청 문자가 클립보드에 복사되었으며,\n[② 문자발송 완료] 단계로 이동했습니다!\n\n카카오톡 또는 문자창에 붙여넣기(Ctrl+V)하여 전송하세요.`);
       }
     }
 
-    function revertToPending(id) {
-      if (!confirm('해당 건을 다시 [⏳ 1단계: 임박/반품대기] 상태로 되돌리시겠습니까?')) return;
-      window.SheetsSync.updateExpiryReturnStatus(id, 'PENDING_RETURN', {
+    function revertToSmsSent(id) {
+      if (!confirm('해당 건을 다시 [📱 ② 문자발송 완료] 단계로 되돌리시겠습니까?')) return;
+      window.SheetsSync.updateExpiryReturnStatus(id, 'SMS_SENT', {
         returnHandoverDate: '',
         returnCollector: '',
         actualSettledAmount: 0,
@@ -1472,7 +1425,35 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       });
       render();
       if (window.App && typeof window.App.showToast === 'function') {
-        window.App.showToast('⏳ [1단계: 임박/반품대기] 상태로 복원되었습니다.');
+        window.App.showToast('📱 [② 문자발송 완료] 단계로 복원되었습니다.');
+      }
+    }
+
+    function revertToProcessing(id) {
+      if (!confirm('해당 건을 다시 [🔄 ③ 반품 처리중] 상태로 되돌리시겠습니까?')) return;
+      window.SheetsSync.updateExpiryReturnStatus(id, 'PROCESSING_RETURN', {
+        actualSettledAmount: 0,
+        settledDate: ''
+      });
+      render();
+      if (window.App && typeof window.App.showToast === 'function') {
+        window.App.showToast('🔄 [③ 반품 처리중] 상태로 복원되었습니다.');
+      }
+    }
+
+    function revertToPending(id) {
+      if (!confirm('해당 건을 다시 [📦 ① 반품예정약] 상태로 되돌리시겠습니까?')) return;
+      window.SheetsSync.updateExpiryReturnStatus(id, 'PENDING_RETURN', {
+        smsSent: false,
+        smsSentAt: '',
+        returnHandoverDate: '',
+        returnCollector: '',
+        actualSettledAmount: 0,
+        settledDate: ''
+      });
+      render();
+      if (window.App && typeof window.App.showToast === 'function') {
+        window.App.showToast('📦 [① 반품예정약] 상태로 복원되었습니다.');
       }
     }
 
@@ -1703,9 +1684,10 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
                   <span>현재 진행 단계 변경 (이전 단계 되돌리기 가능)</span>
                 </label>
                 <select id="exp-edit-status" class="w-full h-10 bg-white dark:bg-slate-950 border-2 border-blue-500 dark:border-blue-600 rounded-xl px-3 text-xs font-extrabold text-slate-900 dark:text-white outline-none cursor-pointer shadow-sm">
-                  <option value="PENDING_RETURN" ${curStatus === 'PENDING_RETURN' ? 'selected' : ''}>⏳ 1단계: 임박/반품대기 (등록단계)</option>
-                  <option value="PROCESSING_RETURN" ${curStatus === 'PROCESSING_RETURN' ? 'selected' : ''}>📦 2단계: 반품처리중 (수거/영업인계)</option>
-                  <option value="COMPLETED" ${curStatus === 'COMPLETED' ? 'selected' : ''}>✅ 3단계: 반품완료·정산 (정산마감)</option>
+                  <option value="PENDING_RETURN" ${curStatus === 'PENDING_RETURN' ? 'selected' : ''}>📦 ① 반품예정약 (등록 · 연락전)</option>
+                  <option value="SMS_SENT" ${curStatus === 'SMS_SENT' ? 'selected' : ''}>📱 ② 문자발송 완료 (반품진행중 · 수거대기)</option>
+                  <option value="PROCESSING_RETURN" ${curStatus === 'PROCESSING_RETURN' ? 'selected' : ''}>🔄 ③ 반품 처리중 (반품진행중 · 정산대기)</option>
+                  <option value="COMPLETED" ${curStatus === 'COMPLETED' ? 'selected' : ''}>✅ ④ 반품 완료 (정산마감 · 보관함)</option>
                 </select>
               </div>
 
@@ -1907,6 +1889,18 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
           }
 
           if (newStatus === 'PENDING_RETURN') {
+            target.smsSent = false;
+            target.smsSentAt = '';
+            target.returnHandoverDate = '';
+            target.returnCollector = '';
+            target.actualSettledAmount = 0;
+            target.settledDate = '';
+          } else if (newStatus === 'SMS_SENT') {
+            target.smsSent = true;
+            if (!target.smsSentAt) {
+              const now = new Date();
+              target.smsSentAt = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+            }
             target.returnHandoverDate = '';
             target.returnCollector = '';
             target.actualSettledAmount = 0;
@@ -2028,8 +2022,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       render();
     }
 
-    function setSmsFilter(f) {
-      smsFilter = f;
+    function setSmsFilter() {
       render();
     }
 
@@ -2058,8 +2051,7 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       }
     }
 
-    function setPeriodFilter(p) {
-      periodFilter = p;
+    function setPeriodFilter() {
       render();
     }
 
@@ -2162,6 +2154,8 @@ if (typeof window.ExpiryReturnsModule === 'undefined') {
       handleEditSubmit,
       handleHandoverSubmit,
       handleSettleSubmit,
+      markSmsSentAndCopy,
+      revertToSmsSent,
       revertToProcessing,
       revertToPending,
       confirmDelete,
