@@ -60,7 +60,7 @@ window.RulesModule = (function () {
             <span style="font-size:12px; font-weight:800; color:#1e40af;">시행일</span>
             <div style="width:24px;height:24px;border-radius:6px;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:12px;"><i class="fas fa-calendar-alt"></i></div>
           </div>
-          <div style="font-size:14px;font-weight:800;color:#1d4ed8;font-family:'Outfit',sans-serif;">${rulesData.effectiveDate || '2026년 12월 1일'}</div>
+          <div style="font-size:14px;font-weight:800;color:#1d4ed8;font-family:'Outfit',sans-serif;">${rulesData.effectiveDate || '2027년 1월 1일'}</div>
           <div style="font-size:10.5px;color:#2563eb;">최신화 완료</div>
         </div>
         <div class="kpi-summary-card p-3" style="border-radius:16px; border:1.5px solid #fde68a; background:#fffbeb; display:flex; flex-direction:column; justify-content:space-between;">
