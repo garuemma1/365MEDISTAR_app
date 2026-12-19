@@ -1128,13 +1128,11 @@ window.App = (function () {
       const isDirector = curr.role === '약국장';
       const isPharm = curr.role === '근무약사';
       
-      const badgeStyle = isDirector
-        ? 'background:linear-gradient(135deg, #dc2626 0%, #991b1b 100%); color:#ffffff;'
-        : isPharm
+      const badgeStyle = (isDirector || isPharm)
         ? 'background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color:#ffffff;'
         : 'background:linear-gradient(135deg, #059669 0%, #047857 100%); color:#ffffff;';
 
-      const iconClass = isDirector ? 'fa-crown text-warning' : isPharm ? 'fa-user-md' : 'fa-user-nurse';
+      const iconClass = (isDirector || isPharm) ? 'fa-user-md' : 'fa-user-nurse';
 
       badge.innerHTML = `
         <div class="d-flex align-items-center gap-1" style="white-space:nowrap; flex-wrap:nowrap;">
@@ -1175,11 +1173,11 @@ window.App = (function () {
 
     container.innerHTML = `
       <div class="w-100 mb-3 text-start">
-        <div style="font-size:11px; font-weight:bold; color:#dc2626; margin-bottom:6px; letter-spacing:0.5px;">👑 대표 약국장</div>
+        <div style="font-size:11px; font-weight:bold; color:#2563eb; margin-bottom:6px; letter-spacing:0.5px;">👨‍⚕️ 대표 약국장</div>
         <div class="d-flex flex-wrap gap-2">
           ${director.map(e => `
-            <button type="button" class="btn btn-sm" onclick="App.quickSelectLogin('${e.email || e.username}')" style="background:linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); color:#fff; border:none; border-radius:20px; font-size:13px; padding:7px 16px; font-weight:bold; box-shadow:0 2px 6px rgba(220,38,38,0.25);">
-              🏆 ${e.name} (${e.role})
+            <button type="button" class="btn btn-sm" onclick="App.quickSelectLogin('${e.email || e.username}')" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color:#fff; border:none; border-radius:20px; font-size:13px; padding:7px 16px; font-weight:bold; box-shadow:0 2px 6px rgba(37,99,235,0.25);">
+              👨‍⚕️ ${e.name} (${e.role})
             </button>
           `).join('')}
         </div>

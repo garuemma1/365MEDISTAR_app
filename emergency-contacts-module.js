@@ -347,7 +347,7 @@ window.EmergencyContactsModule = (function () {
 
           <div class="d-flex gap-1 flex-wrap">
             <button type="button" class="btn btn-sm ${staffRoleFilter === 'ALL' ? 'btn-success font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('ALL')" style="border-radius:10px; padding:6px 14px;">전체 (${employees.length}명)</button>
-            <button type="button" class="btn btn-sm ${staffRoleFilter === '약국장' ? 'btn-danger font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('약국장')" style="border-radius:10px; padding:6px 14px;">👑 대표약국장</button>
+            <button type="button" class="btn btn-sm ${staffRoleFilter === '약국장' ? 'btn-primary font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('약국장')" style="border-radius:10px; padding:6px 14px;">👨‍⚕️ 대표약국장</button>
             <button type="button" class="btn btn-sm ${staffRoleFilter === '근무약사' ? 'btn-primary font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('근무약사')" style="border-radius:10px; padding:6px 14px;">👨‍⚕️ 약사진</button>
             <button type="button" class="btn btn-sm ${staffRoleFilter === '일반직원' ? 'btn-success font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('일반직원')" style="border-radius:10px; padding:6px 14px;">👨‍💼 일반직원</button>
           </div>
@@ -355,7 +355,7 @@ window.EmergencyContactsModule = (function () {
 
         ${directorList.length > 0 ? `
           <div class="sub-category-section mb-5">
-            <h4 style="font-size:15px; font-weight:800; color:#dc2626; margin-bottom:14px;"><i class="fas fa-crown me-1"></i> 대표약국장 (총괄 및 긴급 대응)</h4>
+            <h4 style="font-size:15px; font-weight:800; color:#2563eb; margin-bottom:14px;"><i class="fas fa-user-md me-1"></i> 대표약국장 (총괄 및 긴급 대응)</h4>
             <div class="row g-3">${directorList.map(s => renderStaffCard(s, isDirector)).join('')}</div>
           </div>
         ` : ''}
@@ -380,17 +380,17 @@ window.EmergencyContactsModule = (function () {
   // 👤 내부 인력 카드 (약국장 메모는 약국장에게만 공개)
   function renderStaffCard(s, isDirector) {
     const isOwner = s.role === '약국장';
-    const isPharm = s.role === '근무약사' || (s.role || '').includes('약사');
-    const badgeBg = isOwner ? '#dc2626' : isPharm ? '#2563eb' : '#059669';
+    const isPharm = isOwner || s.role === '근무약사' || (s.role || '').includes('약사');
+    const badgeBg = isPharm ? '#2563eb' : '#059669';
     const phone = s.phone || '010-0000-0000';
 
     return `
       <div class="col-lg-4 col-md-6 col-12">
-        <div class="p-4 shadow-sm" style="background:#ffffff; border-radius:18px; border:1.5px solid ${isOwner ? '#fecaca' : isPharm ? '#bfdbfe' : '#bbf7d0'}; height:100%; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 3px 12px rgba(15,23,42,0.03);">
+        <div class="p-4 shadow-sm" style="background:#ffffff; border-radius:18px; border:1.5px solid ${isPharm ? '#bfdbfe' : '#bbf7d0'}; height:100%; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 3px 12px rgba(15,23,42,0.03);">
           <div>
             <div class="d-flex align-items-center mb-3">
-              <div style="width:42px; height:42px; border-radius:12px; background:${isOwner ? '#fee2e2' : isPharm ? '#eff6ff' : '#f0fdf4'}; display:flex; justify-content:center; align-items:center; font-size:18px; color:${badgeBg}; margin-right:12px; border:1px solid ${isOwner ? '#fecaca' : isPharm ? '#bfdbfe' : '#bbf7d0'};">
-                <i class="fas ${isOwner ? 'fa-crown' : isPharm ? 'fa-user-md' : 'fa-user'}"></i>
+              <div style="width:42px; height:42px; border-radius:12px; background:${isPharm ? '#eff6ff' : '#f0fdf4'}; display:flex; justify-content:center; align-items:center; font-size:18px; color:${badgeBg}; margin-right:12px; border:1px solid ${isPharm ? '#bfdbfe' : '#bbf7d0'};">
+                <i class="fas ${isPharm ? 'fa-user-md' : 'fa-user'}"></i>
               </div>
               <div>
                 <strong style="font-size:17.5px; font-weight:800; color:#0f172a;">${s.name}</strong>
