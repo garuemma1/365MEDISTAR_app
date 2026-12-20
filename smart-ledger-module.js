@@ -901,7 +901,15 @@ window.PharmacyStore = class PharmacyStore {
     if (!this.dailyRecords[key]) {
       this.getDaily(yymm, day);
     }
+    this.dailyRecords[key].yymm = yymm;
+    this.dailyRecords[key].day = Number(day);
     this.dailyRecords[key][field] = value;
+    // 🛡️ 사용자가 직접 매출/이체 항목을 수정할 때는 기존 totalSales/otcSales 캐시를 초기화해
+    // 구글시트 가져오기 전용 implicitTransfer 보정이 손님계좌이체를 덮어쓰지 않도록 방지
+    if (['cashSales', 'cardSales', 'transferSales', 'expMiscCash', 'rxSales'].includes(field)) {
+      delete this.dailyRecords[key].totalSales;
+      delete this.dailyRecords[key].otcSales;
+    }
     const calculated = this.calculateDaily(this.dailyRecords[key]);
     this.dailyRecords[key] = calculated;
     this.saveToLocal();
@@ -972,11 +980,17 @@ window.PharmacyStore = class PharmacyStore {
   }
 
   async saveDaily(record) {
-    const calculated = this.calculateDaily(record);
-    const key = this.getDailyKey(calculated.yymm, calculated.day);
+    const targetYymm = (record && (record.yymm || record.sheetName)) || this.currentYYMM;
+    const targetDay = Number((record && record.day) || 1);
+    const normalized = { ...record, yymm: targetYymm, day: targetDay };
+    const calculated = this.calculateDaily(normalized);
+    calculated.yymm = targetYymm;
+    calculated.day = targetDay;
+    const key = this.getDailyKey(targetYymm, targetDay);
     this.dailyRecords[key] = calculated;
     this.saveToLocal();
 
+    let sheetResult = { success: true, skipped: true };
     if (window.sheetsClient && window.sheetsClient.isConfigured) {
       try {
         const payload = {
@@ -989,11 +1003,13 @@ window.PharmacyStore = class PharmacyStore {
             amount: calculated[m.id] || 0
           }))
         };
-        await window.sheetsClient.saveDaily(calculated.yymm, calculated.day, payload);
+        sheetResult = await window.sheetsClient.saveDaily(targetYymm, targetDay, payload);
       } catch (err) {
         console.warn("Google Sheets save error:", err);
+        sheetResult = { success: false, error: err && err.message ? err.message : String(err) };
       }
     }
+    calculated._sheetResult = sheetResult;
     return calculated;
   }
 
@@ -1417,17 +1433,19 @@ window.PharmacyStore = class PharmacyStore {
         const dailyObj = result.data.dailyRecords || {};
         if (dailyObj && typeof dailyObj === 'object' && Object.keys(dailyObj).length > 0) {
           Object.keys(dailyObj).forEach(dayNum => {
-            const key = this.getDailyKey(yymm, parseInt(dayNum, 10));
-            const dayRec = dailyObj[dayNum];
+            const parsedDay = parseInt(dayNum, 10);
+            const key = this.getDailyKey(yymm, parsedDay);
+            const dayRec = { ...dailyObj[dayNum], yymm: yymm, day: parsedDay };
             if (dayRec && dayRec.expMiscCash === 1) dayRec.expMiscCash = 0;
             this.dailyRecords[key] = this.calculateDaily(dayRec);
           });
         } else if (result.data.dailyList && Array.isArray(result.data.dailyList)) {
           result.data.dailyList.forEach(daily => {
             if (daily && daily.day) {
-              if (daily.expMiscCash === 1) daily.expMiscCash = 0;
-              const key = this.getDailyKey(yymm, daily.day);
-              this.dailyRecords[key] = this.calculateDaily(daily);
+              const dayRec = { ...daily, yymm: yymm, day: Number(daily.day) };
+              if (dayRec.expMiscCash === 1) dayRec.expMiscCash = 0;
+              const key = this.getDailyKey(yymm, dayRec.day);
+              this.dailyRecords[key] = this.calculateDaily(dayRec);
             }
           });
         }
@@ -2114,8 +2132,15 @@ var UI = {
     const yymm = window.store.currentYYMM;
     const day = this.selectedDay;
     const rec = window.store.getDaily(yymm, day);
-    await window.store.saveDaily(rec);
-    this.showToast(`🎉 ${day}일 일일 정산 저장 및 동기화 완료!`);
+    rec.yymm = yymm;
+    rec.day = Number(day);
+    const saved = await window.store.saveDaily(rec);
+    const sr = saved && saved._sheetResult;
+    if (sr && sr.success === false) {
+      alert(`⚠️ 구글 시트 [${yymm}] ${day}일 저장 실패!\n사유: ${sr.error || '시트를 찾을 수 없습니다.'}\n\n(앱에는 임시 저장되었습니다.)`);
+    } else {
+      this.showToast(`🎉 ${yymm} 시트 ${day}일 결산 저장 및 구글시트 동기화 완료!`);
+    }
     this.renderHeader();
     this.renderCurrentView();
   },
