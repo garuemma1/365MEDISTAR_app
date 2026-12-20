@@ -69,7 +69,7 @@ window.StaffDirectoryModule = (function () {
               </div>
               <div class="col-md-6">
                 <label class="form-label font-bold" style="font-size:13px; color:#334155;">구분 / 직무</label>
-                <select id="new-emp-role-inline" class="form-select" required style="border-radius:10px; padding:10px;">
+                <select id="new-emp-role-inline" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.onNewEmpRoleChange('inline', this.value)">
                   <option value="근무약사">💊 근무약사</option>
                   <option value="일반직원" selected>💻 일반직원</option>
                   <option value="예비인력">⏳ 예비인력</option>
@@ -83,22 +83,33 @@ window.StaffDirectoryModule = (function () {
                 <input type="text" id="new-emp-position-inline" class="form-control" placeholder="예: 조제팀 / 전산 / 매장" required style="border-radius:10px; padding:10px;">
               </div>
               <div class="col-md-6">
-                <label class="form-label font-bold" style="font-size:13px; color:#334155;">급여 유형</label>
-                <select id="new-emp-paytype-inline" class="form-select" required style="border-radius:10px; padding:10px;">
-                  <option value="HOURLY">⏱️ 약정시급제 (근무약사)</option>
-                  <option value="MONTHLY" selected>💼 주40h 고정월급제 (일반직원)</option>
+                <label class="form-label font-bold" style="font-size:13px; color:#334155;">급여 유형 (자유 선택)</label>
+                <select id="new-emp-paytype-inline" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.toggleNewEmpPayFields('inline')">
+                  <option value="MONTHLY" selected>💼 월급제 (주40h 고정월급)</option>
+                  <option value="HOURLY">⏱️ 시급제 (평일·주말 시급 구분)</option>
                 </select>
               </div>
             </div>
 
-            <div class="row g-3 mb-3">
+            <div id="new-emp-monthly-fields-inline" class="row g-3 mb-3">
               <div class="col-md-6">
-                <label class="form-label font-bold" style="font-size:13px; color:#334155;">약정 평일시급 (원/h)</label>
-                <input type="number" id="new-emp-rate-inline" class="form-control" value="35000" style="border-radius:10px; padding:10px;">
+                <label class="form-label font-bold" style="font-size:13px; color:#15803d;">👛 기본 고정월급 (원/월, 식대20만 포함)</label>
+                <input type="number" id="new-emp-salary-inline" class="form-control" value="2717000" style="border-radius:10px; padding:10px;">
               </div>
               <div class="col-md-6">
-                <label class="form-label font-bold" style="font-size:13px; color:#334155;">기본 월급 (원/월, 식대20만 포함)</label>
-                <input type="number" id="new-emp-salary-inline" class="form-control" value="2717000" style="border-radius:10px; padding:10px;">
+                <label class="form-label font-bold" style="font-size:13px; color:#0369a1;">⏱️ 초과/연장 책정시급 (원/h)</label>
+                <input type="number" id="new-emp-overtime-rate-inline" class="form-control" value="13000" style="border-radius:10px; padding:10px;">
+              </div>
+            </div>
+
+            <div id="new-emp-hourly-fields-inline" class="row g-3 mb-3" style="display:none;">
+              <div class="col-md-6">
+                <label class="form-label font-bold" style="font-size:13px; color:#1e40af;">☀️ 평일 시급 (원/h)</label>
+                <input type="number" id="new-emp-rate-inline" class="form-control" value="13000" style="border-radius:10px; padding:10px;">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label font-bold" style="font-size:13px; color:#c2410c;">🏖️ 주말·공휴일 시급 (원/h)</label>
+                <input type="number" id="new-emp-holiday-rate-inline" class="form-control" value="15000" style="border-radius:10px; padding:10px;">
               </div>
             </div>
 
@@ -278,13 +289,16 @@ window.StaffDirectoryModule = (function () {
     return filtered.map(emp => {
       const isDirector = emp.role === '약국장';
       const isPharmacist = emp.role.includes('약사');
+      const isHourly = !isDirector && (emp.payType === 'HOURLY' || (isPharmacist && emp.payType !== 'MONTHLY'));
       const avatarBg = isDirector ? '#fee2e2' : (isPharmacist ? '#dbeafe' : '#dcfce7');
       const avatarColor = isDirector ? '#dc2626' : (isPharmacist ? '#2563eb' : '#16a34a');
       const roleBadgeClass = isDirector ? 'bg-danger' : (isPharmacist ? 'bg-primary' : 'bg-success');
-      const payBadge = isDirector ? '👑 총괄약국장' : (emp.payType === 'HOURLY' ? '⏱️ 약정시급제' : '💼 주40h 월급제');
+      const payBadge = isDirector ? '👑 총괄약국장' : (isHourly ? '⏱️ 시급제' : '💼 주40h 월급제');
+      const defaultWkRate = isPharmacist ? 35000 : 13000;
+      const defaultHolRate = isPharmacist ? 40000 : 15000;
       const pRateObj = {
-        weekdayRate: emp.weekdayRate || emp.hourlyRate || (pRatesMap[emp.id] && pRatesMap[emp.id].weekdayRate) || 35000,
-        holidayRate: emp.holidayRate || (pRatesMap[emp.id] && pRatesMap[emp.id].holidayRate) || 40000
+        weekdayRate: emp.weekdayRate || (pRatesMap[emp.id] && pRatesMap[emp.id].weekdayRate) || emp.hourlyRate || defaultWkRate,
+        holidayRate: emp.holidayRate || (pRatesMap[emp.id] && pRatesMap[emp.id].holidayRate) || emp.weekdayRate || emp.hourlyRate || defaultHolRate
       };
 
       // 전체 세부 정보 수정 모드 (Full Edit Mode)
@@ -343,32 +357,37 @@ window.StaffDirectoryModule = (function () {
               </div>
 
               <!-- Part 2. 급여 및 시급 조건 수정 -->
+              ${!isDirector ? `
               <div class="p-3 my-2" style="background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0;">
-                <div class="font-bold mb-2" style="color:#1e293b; font-size:12.5px;"><i class="fas fa-coins text-warning"></i> 급여 조건 및 시급 수정</div>
-                ${isPharmacist ? `
-                  <div class="row g-2">
-                    <div class="col-6">
-                      <label class="form-label mb-1" style="font-size:11.5px; color:#1e40af;">☀️ 평일시급 (원/h)</label>
-                      <input type="number" id="edit-weekday-${emp.id}" class="form-control form-control-sm font-bold" value="${pRateObj.weekdayRate}">
-                    </div>
-                    <div class="col-6">
-                      <label class="form-label mb-1" style="font-size:11.5px; color:#c2410c;">🏖️ 주말·공휴일 시급 (원/h)</label>
-                      <input type="number" id="edit-holiday-${emp.id}" class="form-control form-control-sm font-bold" value="${pRateObj.holidayRate}">
-                    </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="font-bold" style="color:#1e293b; font-size:12.5px;"><i class="fas fa-coins text-warning"></i> 급여 유형 및 단가 수정</div>
+                  <select id="edit-paytype-${emp.id}" class="form-select form-select-sm font-bold" style="width:auto; min-width:170px; border-radius:8px;" onchange="StaffDirectoryModule.toggleEditPayFields('${emp.id}')">
+                    <option value="MONTHLY" ${!isHourly ? 'selected' : ''}>💼 월급제 (주40h 고정월급)</option>
+                    <option value="HOURLY" ${isHourly ? 'selected' : ''}>⏱️ 시급제 (평일·주말 시급)</option>
+                  </select>
+                </div>
+                <div id="edit-hourly-box-${emp.id}" class="row g-2" style="display:${isHourly ? 'flex' : 'none'};">
+                  <div class="col-6">
+                    <label class="form-label mb-1" style="font-size:11.5px; color:#1e40af;">☀️ 평일시급 (원/h)</label>
+                    <input type="number" id="edit-weekday-${emp.id}" class="form-control form-control-sm font-bold" value="${pRateObj.weekdayRate}">
                   </div>
-                ` : `
-                  <div class="row g-2">
-                    <div class="col-6">
-                      <label class="form-label mb-1" style="font-size:11.5px; color:#15803d;">👛 기본 고정월급 (원/월)</label>
-                      <input type="number" id="edit-salary-${emp.id}" class="form-control form-control-sm font-bold" value="${emp.baseMonthlySalary || 2717000}">
-                    </div>
-                    <div class="col-6">
-                      <label class="form-label mb-1" style="font-size:11.5px; color:#0369a1;">⏱️ 초과 책정시급 (원/h)</label>
-                      <input type="number" id="edit-hourly-${emp.id}" class="form-control form-control-sm font-bold" value="${emp.hourlyRate || 13000}">
-                    </div>
+                  <div class="col-6">
+                    <label class="form-label mb-1" style="font-size:11.5px; color:#c2410c;">🏖️ 주말·공휴일 시급 (원/h)</label>
+                    <input type="number" id="edit-holiday-${emp.id}" class="form-control form-control-sm font-bold" value="${pRateObj.holidayRate}">
                   </div>
-                `}
+                </div>
+                <div id="edit-monthly-box-${emp.id}" class="row g-2" style="display:${!isHourly ? 'flex' : 'none'};">
+                  <div class="col-6">
+                    <label class="form-label mb-1" style="font-size:11.5px; color:#15803d;">👛 기본 고정월급 (원/월)</label>
+                    <input type="number" id="edit-salary-${emp.id}" class="form-control form-control-sm font-bold" value="${emp.baseMonthlySalary || 2717000}">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label mb-1" style="font-size:11.5px; color:#0369a1;">⏱️ 초과 책정시급 (원/h)</label>
+                    <input type="number" id="edit-hourly-${emp.id}" class="form-control form-control-sm font-bold" value="${emp.hourlyRate || 13000}">
+                  </div>
+                </div>
               </div>
+              ` : ''}
 
               <!-- Part 3. 약국장 참고 메모 -->
               <div class="mb-2">
@@ -516,7 +535,7 @@ window.StaffDirectoryModule = (function () {
                       <strong style="color:#991b1b; font-size:13.5px;">대표 약국장 (총괄 경영)</strong>
                     </div>
                   </div>
-                ` : (isPharmacist ? `
+                ` : (isHourly ? `
                   <div class="p-3 my-2" style="background:#fff7ed; border-radius:12px; border:1px solid #ffedd5;">
                     <div class="d-flex justify-content-between align-items-center mb-1 pb-1 border-bottom border-warning-subtle">
                       <span style="font-size:12.5px; font-weight:700; color:#1e40af;"><i class="fas fa-sun text-primary"></i> 평일 근무시급:</span>
@@ -591,11 +610,18 @@ window.StaffDirectoryModule = (function () {
     target.updatedAt = Date.now();
 
     const isPharmacist = newRole.includes('약사');
-    if (isPharmacist) {
+    const payTypeEl = document.getElementById(`edit-paytype-${empId}`);
+    const newPayType = payTypeEl ? payTypeEl.value : (isPharmacist ? 'HOURLY' : (target.payType || 'MONTHLY'));
+    if (newRole !== '약국장') {
+      target.payType = newPayType;
+    }
+    if (newRole !== '약국장' && newPayType === 'HOURLY') {
       const weekdayRateInput = document.getElementById(`edit-weekday-${empId}`);
       const holidayRateInput = document.getElementById(`edit-holiday-${empId}`);
-      const weekdayRate = weekdayRateInput ? (parseInt(weekdayRateInput.value) || 35000) : (target.hourlyRate || 35000);
-      const holidayRate = holidayRateInput ? (parseInt(holidayRateInput.value) || 40000) : 40000;
+      const fallbackWk = isPharmacist ? 35000 : 13000;
+      const fallbackHol = isPharmacist ? 40000 : 15000;
+      const weekdayRate = weekdayRateInput ? (parseInt(weekdayRateInput.value) || fallbackWk) : (target.weekdayRate || target.hourlyRate || fallbackWk);
+      const holidayRate = holidayRateInput ? (parseInt(holidayRateInput.value) || weekdayRate || fallbackHol) : (target.holidayRate || weekdayRate || fallbackHol);
       target.hourlyRate = weekdayRate;
       target.weekdayRate = weekdayRate;
       target.holidayRate = holidayRate;
@@ -605,7 +631,7 @@ window.StaffDirectoryModule = (function () {
       pRates[empId].weekdayRate = weekdayRate;
       pRates[empId].holidayRate = holidayRate;
       if (window.SheetsSync.savePharmacistRates) window.SheetsSync.savePharmacistRates(pRates);
-    } else {
+    } else if (newRole !== '약국장') {
       const baseSalInput = document.getElementById(`edit-salary-${empId}`);
       const hourlyInput = document.getElementById(`edit-hourly-${empId}`);
       const baseSal = baseSalInput ? (parseInt(baseSalInput.value) || 2717000) : (target.baseMonthlySalary || 2717000);
@@ -991,7 +1017,7 @@ window.StaffDirectoryModule = (function () {
             </div>
             <div class="col-md-6">
               <label class="form-label font-bold" style="font-size:13px; color:#334155;">구분 / 직무</label>
-              <select id="new-emp-role" class="form-select" required style="border-radius:10px; padding:10px;">
+              <select id="new-emp-role" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.onNewEmpRoleChange('modal', this.value)">
                 <option value="근무약사">💊 근무약사</option>
                 <option value="일반직원" selected>💻 일반직원</option>
                 <option value="예비인력">⏳ 예비인력</option>
@@ -1005,22 +1031,33 @@ window.StaffDirectoryModule = (function () {
               <input type="text" id="new-emp-position" class="form-control" placeholder="예: 조제팀 / 전산 / 매장" required style="border-radius:10px; padding:10px;">
             </div>
             <div class="col-md-6">
-              <label class="form-label font-bold" style="font-size:13px; color:#334155;">급여 유형</label>
-              <select id="new-emp-paytype" class="form-select" required style="border-radius:10px; padding:10px;">
-                <option value="HOURLY">⏱️ 약정시급제 (근무약사)</option>
-                <option value="MONTHLY" selected>💼 주40h 고정월급제 (일반직원)</option>
+              <label class="form-label font-bold" style="font-size:13px; color:#334155;">급여 유형 (자유 선택)</label>
+              <select id="new-emp-paytype" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.toggleNewEmpPayFields('modal')">
+                <option value="MONTHLY" selected>💼 월급제 (주40h 고정월급)</option>
+                <option value="HOURLY">⏱️ 시급제 (평일·주말 시급 구분)</option>
               </select>
             </div>
           </div>
 
-          <div class="row g-3 mb-3">
+          <div id="new-emp-monthly-fields-modal" class="row g-3 mb-3">
             <div class="col-md-6">
-              <label class="form-label font-bold" style="font-size:13px; color:#334155;">약정 평일시급 (원/h)</label>
-              <input type="number" id="new-emp-rate" class="form-control" value="35000" style="border-radius:10px; padding:10px;">
+              <label class="form-label font-bold" style="font-size:13px; color:#15803d;">👛 기본 고정월급 (원/월, 식대20만 포함)</label>
+              <input type="number" id="new-emp-salary" class="form-control" value="2717000" style="border-radius:10px; padding:10px;">
             </div>
             <div class="col-md-6">
-              <label class="form-label font-bold" style="font-size:13px; color:#334155;">기본 월급 (원/월, 식대20만 포함)</label>
-              <input type="number" id="new-emp-salary" class="form-control" value="2717000" style="border-radius:10px; padding:10px;">
+              <label class="form-label font-bold" style="font-size:13px; color:#0369a1;">⏱️ 초과/연장 책정시급 (원/h)</label>
+              <input type="number" id="new-emp-overtime-rate" class="form-control" value="13000" style="border-radius:10px; padding:10px;">
+            </div>
+          </div>
+
+          <div id="new-emp-hourly-fields-modal" class="row g-3 mb-3" style="display:none;">
+            <div class="col-md-6">
+              <label class="form-label font-bold" style="font-size:13px; color:#1e40af;">☀️ 평일 시급 (원/h)</label>
+              <input type="number" id="new-emp-rate" class="form-control" value="13000" style="border-radius:10px; padding:10px;">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label font-bold" style="font-size:13px; color:#c2410c;">🏖️ 주말·공휴일 시급 (원/h)</label>
+              <input type="number" id="new-emp-holiday-rate" class="form-control" value="15000" style="border-radius:10px; padding:10px;">
             </div>
           </div>
 
@@ -1087,7 +1124,12 @@ window.StaffDirectoryModule = (function () {
     const role = getVal('new-emp-role-inline', 'new-emp-role') || '일반직원';
     const position = getVal('new-emp-position-inline', 'new-emp-position') || '직원';
     const payType = getVal('new-emp-paytype-inline', 'new-emp-paytype') || 'MONTHLY';
-    const hourlyRate = parseInt(getVal('new-emp-rate-inline', 'new-emp-rate')) || 35000;
+    const isPharmacistRole = role.includes('약사');
+    const fallbackWk = isPharmacistRole ? 35000 : 13000;
+    const fallbackHol = isPharmacistRole ? 40000 : 15000;
+    const weekdayRate = parseInt(getVal('new-emp-rate-inline', 'new-emp-rate')) || fallbackWk;
+    const holidayRate = parseInt(getVal('new-emp-holiday-rate-inline', 'new-emp-holiday-rate')) || weekdayRate || fallbackHol;
+    const overtimeRate = parseInt(getVal('new-emp-overtime-rate-inline', 'new-emp-overtime-rate')) || 13000;
     const baseMonthlySalary = parseInt(getVal('new-emp-salary-inline', 'new-emp-salary')) || 2717000;
     const email = getVal('new-emp-email-inline', 'new-emp-email');
     const phone = getVal('new-emp-phone-inline', 'new-emp-phone');
@@ -1123,7 +1165,9 @@ window.StaffDirectoryModule = (function () {
       position: position,
       payType: payType,
       joinDate: joinDate,
-      hourlyRate: hourlyRate,
+      hourlyRate: payType === 'HOURLY' ? weekdayRate : overtimeRate,
+      weekdayRate: payType === 'HOURLY' ? weekdayRate : undefined,
+      holidayRate: payType === 'HOURLY' ? holidayRate : undefined,
       baseMonthlySalary: baseMonthlySalary,
       phone: phone,
       usedLeave: 0,
@@ -1135,9 +1179,9 @@ window.StaffDirectoryModule = (function () {
     emps.push(newEmp);
     window.SheetsSync.saveEmployees(emps);
 
-    if (role.includes('약사')) {
+    if (payType === 'HOURLY' || isPharmacistRole) {
       const rates = window.SheetsSync.getPharmacistRates ? window.SheetsSync.getPharmacistRates() : {};
-      rates[newEmp.id] = { weekdayRate: hourlyRate, holidayRate: Math.round(hourlyRate * 1.15), breakHours: 1.0 };
+      rates[newEmp.id] = { weekdayRate: weekdayRate, holidayRate: holidayRate, breakHours: 1.0 };
       if (window.SheetsSync.savePharmacistRates) window.SheetsSync.savePharmacistRates(rates);
     }
 
@@ -1159,11 +1203,53 @@ window.StaffDirectoryModule = (function () {
     });
   }
 
+  function toggleNewEmpPayFields(mode) {
+    const suffix = mode === 'inline' ? '-inline' : '';
+    const payTypeEl = document.getElementById(`new-emp-paytype${suffix}`);
+    const monthlyBox = document.getElementById(`new-emp-monthly-fields-${mode}`);
+    const hourlyBox = document.getElementById(`new-emp-hourly-fields-${mode}`);
+    if (!payTypeEl || !monthlyBox || !hourlyBox) return;
+    const isHourly = payTypeEl.value === 'HOURLY';
+    monthlyBox.style.display = isHourly ? 'none' : 'flex';
+    hourlyBox.style.display = isHourly ? 'flex' : 'none';
+  }
+
+  function onNewEmpRoleChange(mode, roleVal) {
+    const suffix = mode === 'inline' ? '-inline' : '';
+    const payTypeEl = document.getElementById(`new-emp-paytype${suffix}`);
+    const wkInput = document.getElementById(`new-emp-rate${suffix}`);
+    const holInput = document.getElementById(`new-emp-holiday-rate${suffix}`);
+    if (!payTypeEl) return;
+    if (roleVal && roleVal.includes('약사')) {
+      payTypeEl.value = 'HOURLY';
+      if (wkInput && (wkInput.value === '13000' || !wkInput.value)) wkInput.value = '35000';
+      if (holInput && (holInput.value === '15000' || !holInput.value)) holInput.value = '40000';
+    } else {
+      payTypeEl.value = 'MONTHLY';
+      if (wkInput && wkInput.value === '35000') wkInput.value = '13000';
+      if (holInput && holInput.value === '40000') holInput.value = '15000';
+    }
+    toggleNewEmpPayFields(mode);
+  }
+
+  function toggleEditPayFields(empId) {
+    const payTypeEl = document.getElementById(`edit-paytype-${empId}`);
+    const hourlyBox = document.getElementById(`edit-hourly-box-${empId}`);
+    const monthlyBox = document.getElementById(`edit-monthly-box-${empId}`);
+    if (!payTypeEl || !hourlyBox || !monthlyBox) return;
+    const isHourly = payTypeEl.value === 'HOURLY';
+    hourlyBox.style.display = isHourly ? 'flex' : 'none';
+    monthlyBox.style.display = isHourly ? 'none' : 'flex';
+  }
+
   return {
     render,
     isEditing: () => editingEmpId !== null,
     setRoleFilter,
     toggleInlineRegistrationForm,
+    toggleNewEmpPayFields,
+    onNewEmpRoleChange,
+    toggleEditPayFields,
     openNewEmpModal,
     handleNewEmpSubmit,
     editFullEmployee,

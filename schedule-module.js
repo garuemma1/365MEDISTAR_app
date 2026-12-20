@@ -1350,7 +1350,7 @@ window.ScheduleModule = (function () {
               <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1;">
                 <th style="width:90px; text-align:center; padding:10px 8px; white-space:nowrap;">직원명</th>
                 <th style="width:100px; text-align:center; padding:10px 8px; white-space:nowrap;">담당 직무</th>
-                <th style="width:130px; text-align:right; padding:10px 12px; white-space:nowrap;">약정 기본월급</th>
+                <th style="width:145px; text-align:right; padding:10px 12px; white-space:nowrap;">기본월급 / 시급산출</th>
                 <th style="width:115px; text-align:right; padding:10px 10px; white-space:nowrap;">비과세 식대</th>
                 <th style="width:105px; text-align:right; padding:10px 10px; white-space:nowrap;">추가 수당</th>
                 <th style="width:105px; text-align:right; padding:10px 10px; white-space:nowrap;">공제 삭감</th>
@@ -1368,13 +1368,23 @@ window.ScheduleModule = (function () {
                 const deductionPay = Number(empAdj.deductionPay || 0);
 
                 const isKan = s.name.includes('간영자') || s.name.includes('간명자');
+                const isHourlyStaff = !isKan && s.payType === 'HOURLY';
                 let baseSal = Number(s.baseMonthlySalary) || 2717000;
+                let hourlyCalc = null;
 
                 // 🔗 간영자 님: 권명주 약사님 총시수 산출액 - 165만원 연동
                 if (isKan && kwonTotalPayroll > 0) {
                   const kanTotalWithMeal = Math.max(0, kwonTotalPayroll - 1650000);
                   baseSal = Math.max(0, kanTotalWithMeal - 100000);
                   mealAlw = 100000;
+                } else if (isHourlyStaff) {
+                  const empShifts = allSchedules.filter(r => r.empId === s.id && r.date && r.date.startsWith(monthKey));
+                  const rateObj = pRatesMap[s.id] || {};
+                  const currentWeekdayRate = Number(s.weekdayRate) || Number(rateObj.weekdayRate) || Number(s.hourlyRate) || 13000;
+                  const currentHolidayRate = Number(s.holidayRate) || Number(rateObj.holidayRate) || currentWeekdayRate;
+                  const currentBreakHours = Number(rateObj.breakHours) || 1.0;
+                  hourlyCalc = window.LaborCalculator.calculatePharmacistPayroll(empShifts, currentWeekdayRate, currentHolidayRate, currentBreakHours);
+                  baseSal = hourlyCalc.totalPayroll;
                 }
 
                 const adjustedPretaxTotal = baseSal + mealAlw + overtimePay - deductionPay;
@@ -1396,11 +1406,15 @@ window.ScheduleModule = (function () {
                     <td style="text-align:center; padding:10px 8px;">
                       <strong>${s.name}</strong>
                       ${isKan ? `<div style="font-size:9.5px; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 4px; border-radius:4px; margin-top:3px; font-weight:700; white-space:nowrap;">🔗 권명주 연동 (${(kwonTotalPayroll/10000).toFixed(0)}만 - 165만)</div>` : ''}
+                      ${isHourlyStaff ? `<div style="font-size:9.5px; color:#c2410c; background:#fff7ed; border:1px solid #fed7aa; padding:2px 4px; border-radius:4px; margin-top:3px; font-weight:700; white-space:nowrap;">⏱️ 시급제</div>` : ''}
                     </td>
                     <td style="text-align:center; padding:10px 8px;"><span class="badge badge-staff" style="padding:4px 8px; font-size:12px;">${posDisplay}</span></td>
                     <td style="text-align:right; padding:10px 12px; white-space:nowrap;">
-                      <strong style="color:#15803d; font-size:14px; font-family:'Outfit', sans-serif;">${baseSal.toLocaleString()}</strong>
-                      <span style="font-size:12px; color:#15803d; font-weight:600; margin-left:1px;">원</span>
+                      <div>
+                        <strong style="color:${isHourlyStaff ? '#c2410c' : '#15803d'}; font-size:14px; font-family:'Outfit', sans-serif;">${baseSal.toLocaleString()}</strong>
+                        <span style="font-size:12px; color:${isHourlyStaff ? '#c2410c' : '#15803d'}; font-weight:600; margin-left:1px;">원</span>
+                      </div>
+                      ${isHourlyStaff && hourlyCalc ? `<div style="font-size:10.5px; color:#64748b; margin-top:2px; font-weight:600;">총 ${hourlyCalc.totalNetHours}h (평일 ${hourlyCalc.weekdayNetHours}h / 휴일 ${hourlyCalc.holidayNetHours}h)</div>` : ''}
                     </td>
                     <td style="text-align:right; padding:10px 10px; white-space:nowrap;">
                       ${isDirector ? `
@@ -1936,13 +1950,15 @@ window.ScheduleModule = (function () {
         }
       } else {
         const isPharmacist = emp.role && emp.role.includes('약사');
+        const isHourlyWorker = isPharmacist || emp.payType === 'HOURLY';
         let baseCalc = 0;
 
-        if (isPharmacist) {
+        if (isHourlyWorker) {
           const empShifts = scheduleRecords.filter(r => r.empId === emp.id && r.date && r.date.startsWith(monthKey));
           const rateObj = pRatesMap[emp.id] || {};
-          const currentWeekdayRate = Number(emp.weekdayRate) || Number(emp.hourlyRate) || Number(rateObj.weekdayRate) || 40000;
-          const currentHolidayRate = Number(emp.holidayRate) || Number(rateObj.holidayRate) || 40000;
+          const fallbackRate = isPharmacist ? 40000 : 13000;
+          const currentWeekdayRate = Number(emp.weekdayRate) || Number(rateObj.weekdayRate) || Number(emp.hourlyRate) || fallbackRate;
+          const currentHolidayRate = Number(emp.holidayRate) || Number(rateObj.holidayRate) || currentWeekdayRate;
           const currentBreakHours = Number(rateObj.breakHours) || 1.0;
           const calc = window.LaborCalculator.calculatePharmacistPayroll(empShifts, currentWeekdayRate, currentHolidayRate, currentBreakHours);
           baseCalc = calc.totalPayroll;
@@ -3670,14 +3686,17 @@ window.ScheduleModule = (function () {
     const empShifts = scheduleRecords.filter(r => r.empId === emp.id && r.date && r.date.startsWith(monthKey));
 
     const isPharmacist = emp.role && emp.role.includes('약사');
+    const isKanEmp = emp.name.includes('간영자') || emp.name.includes('간명자');
+    const isHourlyWorker = isPharmacist || (emp.payType === 'HOURLY' && !isKanEmp);
     let pretaxTotal = 0;
 
-    if (isPharmacist) {
-      // 💡 근무약사 급여 정산표(테이블)의 '월 세전 총급여액'과 100% 일치하도록 시급, 휴일수당, 식대, 추가수당, 공제삭감 완전 합산
+    if (isHourlyWorker) {
+      // 💡 근무약사 및 시급제 일반직원 급여 정산표(테이블)의 '월 세전 총급여액'과 100% 일치하도록 시급, 휴일수당, 식대, 추가수당, 공제삭감 완전 합산
       const pRatesMap = window.SheetsSync.getPharmacistRates ? window.SheetsSync.getPharmacistRates() : {};
       const rateObj = pRatesMap[emp.id] || {};
-      const currentWeekdayRate = Number(emp.weekdayRate) || Number(emp.hourlyRate) || Number(rateObj.weekdayRate) || 40000;
-      const currentHolidayRate = Number(emp.holidayRate) || Number(rateObj.holidayRate) || 40000;
+      const fallbackRate = isPharmacist ? 40000 : 13000;
+      const currentWeekdayRate = Number(emp.weekdayRate) || Number(rateObj.weekdayRate) || Number(emp.hourlyRate) || fallbackRate;
+      const currentHolidayRate = Number(emp.holidayRate) || Number(rateObj.holidayRate) || currentWeekdayRate;
       const currentBreakHours = Number(rateObj.breakHours) || 1.0;
       const calc = window.LaborCalculator.calculatePharmacistPayroll(empShifts, currentWeekdayRate, currentHolidayRate, currentBreakHours);
 
