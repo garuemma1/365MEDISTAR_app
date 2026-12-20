@@ -1184,7 +1184,8 @@
               <li>처방 조제 시 재고가 부족해 못 드린 약(미출약)을 등록합니다.</li>
               <li><strong>입력 항목</strong>: 환자명, 연락처, 처방병원, 미출약품명, 도매상 주문처, <strong>약 보관위치</strong></li>
               <li><strong>5단계 파이프라인</strong>:<br>
-                <code>1.미출접수</code> ➔ <code>2.주문완료</code> ➔ <code>3.조제완료</code> ➔ <code>4.수령대기</code> ➔ <code>5.수령완료</code></li>
+                <code>1.미출접수</code> ➔ <code>2.주문완료</code> ➔ <code>3.조제완료</code> ➔ <code>4.수령대기</code> ➔ <code>5.수령완료</code><br>
+                <span class="mark-yellow">⏰ [수령완료] 클릭 시 수령 일시(시각)와 처리자가 자동 저장·기록됩니다!</span></li>
             </ul>
           </div>
           <div class="mini-pop-card" style="border-color:#c4b5fd; background:#f5f3ff;">
@@ -1285,27 +1286,25 @@
         <div class="pop-title-row">
           <div class="pop-big-icon" style="color:#4f46e5;">💊</div>
           <div class="pop-title-text">
-            <h2>일반약 위치 관리 & 초성 검색</h2>
-            <p>매대 구역(A~D구역 · 냉장고 · 행사매대) + 상세 단수 + 실물 케이스 사진 총망라!</p>
+            <h2>일반약 위치 관리 &amp; 복층 창고 (짝/박스)</h2>
+            <p>1층 매대(1번~18번 구역 · 냉장고 · 창고 · 투약매대 · 이벤트/팝업코너) + 복층 창고 대량재고 통합 관리!</p>
           </div>
         </div>
       </div>
 
       <div class="pop-catchphrase">
         <span>🔍</span>
-        <span>손님이 찾는 약이 어디 있는지 모를 때! <span class="hl-red">검색창에 약 이름만 치면 진열 구역과 사진</span>이 바로 뜹니다!</span>
+        <span>손님이 찾는 약이 어디 있는지 모를 때! <span class="hl-red">검색창에 초성·약품명만 치면 1층 매대와 복층 창고 재고</span>까지 한 번에 뜹니다!</span>
       </div>
 
       <div class="pop-body">
         <div class="when-box">
-          <span class="section-tag tag-when"><i class="fas fa-map-signs"></i> 365메디스타약국 일반약 6대 진열 구역</span>
+          <span class="section-tag tag-when"><i class="fas fa-map-signs"></i> 365메디스타약국 일반약 매대 구역 &amp; 복층 창고</span>
           <div class="when-grid">
-            <div class="when-item" style="border-left-color:#2563eb;">🟦 <strong>A구역</strong> : 메인 카운터 주변 다빈도약</div>
-            <div class="when-item" style="border-left-color:#059669;">🟩 <strong>B구역</strong> : 벽면 영양제 / 건기식 코너</div>
-            <div class="when-item" style="border-left-color:#d97706;">🟨 <strong>C구역</strong> : 한방 과립제 / 파스 / 외용제</div>
-            <div class="when-item" style="border-left-color:#7c3aed;">🟪 <strong>D구역</strong> : 창고 / 상단 잉여재고 보관장</div>
-            <div class="when-item" style="border-left-color:#0284c7;">❄️ <strong>냉장고</strong> : 냉장 보관 일반약 / 안약 등</div>
-            <div class="when-item" style="border-left-color:#dc2626;">🔥 <strong>행사매대</strong> : 이달의 주력 진열 매대</div>
+            <div class="when-item" style="border-left-color:#2563eb;">🔢 <strong>1번 ~ 18번 구역</strong> : 1층 전체 일반약 번호식 매대</div>
+            <div class="when-item" style="border-left-color:#0284c7;">❄️ <strong>냉장고</strong> · 📦 <strong>창고</strong> · 💊 <strong>투약매대</strong> : 특수 보관 및 투약대</div>
+            <div class="when-item" style="border-left-color:#dc2626;">🎉 <strong>이벤트코너</strong> · ✨ <strong>팝업코너</strong> : 기획·계절 주력 진열</div>
+            <div class="when-item" style="border-left-color:#d97706; background:#fffbeb;">🏗️ <strong>복층 창고 (짝/박스) 전용 탭</strong> : 1층에 두기 어려운 대량사입·박스 재고를 <strong>[-1 꺼냄] / [+1 입고]</strong> 원터치로 관리!</div>
           </div>
         </div>
 
@@ -1313,18 +1312,18 @@
           <div class="step-card">
             <div class="step-num">1</div>
             <div class="step-content">
-              <h4>약품명 검색 & 실물 사진 크게 보기</h4>
-              <p>검색창에 약품명(또는 구역명)을 입력하면 해당 약의 <strong>진열 구역 배지, 상세 위치(예: 2번째 장 3단 우측), 특이사항 메모</strong>가 나타납니다. 썸네일 사진을 터치하면 크게 확대해 볼 수 있습니다.</p>
+              <h4>약품명·초성 검색 &amp; 1층↔복층 창고 자동 교차 안내</h4>
+              <p>검색창에 약품명이나 초성(예: <code>ㅌㅇㄹㄴ</code>)을 입력하면 <strong>진열 구역 배지, 상세 위치, 실물 사진</strong>이 바로 뜹니다. 만약 1층 매대에서 검색한 약이 복층 창고에도 보관 중이면 <strong>[🏗️ 복층 창고 N박스 보유]</strong> 배지가 함께 표시됩니다.</p>
             </div>
           </div>
 
           <div class="step-card">
             <div class="step-num">2</div>
             <div class="step-content">
-              <h4>오타가 났거나 진열 위치를 옮겼다면? ➔ <span class="ui-btn-mock outline"><i class="fas fa-edit"></i> 수정/변경</span> 원클릭!</h4>
+              <h4>오타·위치 변경 &amp; 복층 창고 수량 증감 (<span class="ui-btn-mock outline"><i class="fas fa-edit"></i> 수정/변경</span> · <span class="ui-btn-mock amber">-1 꺼냄 / +1 입고</span>)</h4>
               <p>
-                • <strong>✏️ 오타·내용 수정 모드 (기본)</strong> : 약품명·용량·상세위치·메모의 오타나 사진을 고칠 때 선택하세요. 과거 이력을 늘리지 않고 즉시 깔끔하게 수정됩니다!<br>
-                • <strong>🔄 보관 위치 이동 모드</strong> : 실제 매대 진열 구역을 다른 곳으로 옮겼을 때 선택하면 이전 위치가 과거 이력에 자동 보관됩니다.
+                • <strong>✏️ 오타·내용 수정 / 🔄 위치 이동</strong> : 1층 매대 약품 정보 수정 및 진열 위치 이동 시 이력이 자동 보관됩니다.<br>
+                • <strong>🏗️ 복층 창고 탭</strong> : 복층 창고에서 박스를 1층으로 내릴 때 <strong>[-1 꺼냄]</strong>, 새 박스가 입고될 때 <strong>[+1 입고]</strong> 버튼만 누르면 남은 짝/박스 수량이 실시간 동기화됩니다.
               </p>
             </div>
           </div>
@@ -1548,24 +1547,24 @@
         <div class="pop-title-row">
           <div class="pop-big-icon" style="color:#d97706;">⏳</div>
           <div class="pop-title-text">
-            <h2>유효기간 임박 & 제약사/도매상 반품 대장</h2>
-            <p>유효기간 3~6개월 전 사전 등록! 도매상별 자동 집계 및 반품요청서 1초 복사</p>
+            <h2>유효기간 임박 &amp; 제약사/도매상 반품 대장</h2>
+            <p>반품할 약만 깔끔하게 등록! 반품예정약 ➔ 문자발송·반품진행중 ➔ 정산완료 원스톱 관리</p>
           </div>
         </div>
       </div>
 
       <div class="pop-catchphrase">
-        <span>⚠️</span>
-        <span>조제나 진열 중 유효기간이 <span class="hl-red">6개월 이내로 남은 약을 발견하면 즉시 등록</span>해 주세요! (D-Day 자동 계산)</span>
+        <span>📦</span>
+        <span>복잡한 기간 분류 없이 <span class="hl-red">반품할 약만 등록하고 [문자보내기 ➔ 처리중 ➔ 완료]</span> 순서로 깔끔하게 정산하세요!</span>
       </div>
 
       <div class="pop-body">
         <div class="when-box">
-          <span class="section-tag tag-when"><i class="fas fa-traffic-light"></i> 3단계 유효기간 D-Day 자동 신호등 경보</span>
+          <span class="section-tag tag-when"><i class="fas fa-route"></i> 365메디스타약국 심플 반품 3단계 흐름</span>
           <div class="when-grid">
-            <div class="when-item" style="border-left-color:#dc2626; background:#fef2f2;">🚨 <strong>D-30 이하 / 만료 (초긴급)</strong><br>즉시 매대/선반에서 철수 및 반품 박스 이동!</div>
-            <div class="when-item" style="border-left-color:#f59e0b; background:#fffbeb;">⚠️ <strong>D-90 이하 (3개월 임박)</strong><br>선입선출 최우선 배출 또는 도매상 반품 준비</div>
-            <div class="when-item" style="border-left-color:#10b981; background:#f0fdf4;">🟢 <strong>D-180 이하 (6개월 사전관찰)</strong><br>사전 등록 후 소진 추이 모니터링</div>
+            <div class="when-item" style="border-left-color:#f59e0b; background:#fffbeb;">📦 <strong>1. 반품 예정약</strong><br>반품할 약품을 등록하고 반품 박스에 모아두는 단계</div>
+            <div class="when-item" style="border-left-color:#2563eb; background:#eff6ff;">✉️ <strong>2. 반품 진행중 (문자발송 ➔ 처리중)</strong><br>도매상/제약사 담당자에게 반품 문자를 보내고 회수·처리 중인 단계</div>
+            <div class="when-item" style="border-left-color:#10b981; background:#f0fdf4;">✅ <strong>3. 반품 정산 완료 (보관함)</strong><br>잔고 차감·정산까지 끝나면 별도 완료 보관함으로 자동 분리!</div>
           </div>
         </div>
 
@@ -1573,16 +1572,16 @@
           <div class="step-card">
             <div class="step-num">1</div>
             <div class="step-content">
-              <h4>임박 약품 발견 시 등록 (<span class="ui-btn-mock amber">+ 임박/반품 약품 등록</span>)</h4>
-              <p>구분(일반약 OTC / 전문약 ETC), 약품명, <strong>유효기간(연-월 또는 연-월-일)</strong>, 수량, <strong>사입 도매상/제약사(백제약품, 지오영, 한미약품 등)</strong>를 선택하고 약 사진을 첨부해 등록합니다.</p>
+              <h4>반품할 약 등록 (<span class="ui-btn-mock amber">+ 임박/반품 약품 등록</span>)</h4>
+              <p>구분(일반약 OTC / 전문약 ETC), 약품명, <strong>유효기간</strong>, 수량, <strong>사입 도매상/제약사</strong>를 선택하고 약 사진을 첨부해 <strong>[반품 예정약]</strong>으로 등록합니다.</p>
             </div>
           </div>
 
           <div class="step-card">
             <div class="step-num">2</div>
             <div class="step-content">
-              <h4>3단계 반품 진행 상태 관리 (<span class="ui-btn-mock amber">⏳ 임박대기</span> ➔ <span class="ui-btn-mock blue">📦 반품처리중</span> ➔ <span class="ui-btn-mock">✅ 반품완료</span>)</h4>
-              <p>반품 박스에 싸서 도매상 담당자에게 전달했으면 <span class="ui-btn-mock blue">📦 반품처리중</span>으로, 반품 정산(잔고 차감)까지 확인되면 <span class="ui-btn-mock">✅ 반품완료</span>로 변경합니다.</p>
+              <h4>원터치 상태 전환 (<span class="ui-btn-mock blue">✉️ 문자보내기</span> ➔ <span class="ui-btn-mock amber">🚚 처리중</span> ➔ <span class="ui-btn-mock">✅ 정산완료</span>)</h4>
+              <p>담당자에게 반품 요청 문자를 발송하면 <strong>반품 진행중인 약</strong>으로 넘어가며, 수거 후 최종 정산이 확인되면 <span class="ui-btn-mock">✅ 완료</span> 버튼으로 완료 보관함에 깔끔하게 마감합니다.</p>
             </div>
           </div>
 
@@ -1609,15 +1608,15 @@
         <div class="pop-title-row">
           <div class="pop-big-icon" style="color:#2563eb;">📅</div>
           <div class="pop-title-text">
-            <h2>월간 근무 스케줄 & 약사 전자서명·급여명세서</h2>
-            <p>전 직원 월간 근무표 조회 · 근무약사 전자서명(계약서 제3조) 영구 보관 · 급여명세서 열람</p>
+            <h2>월간 근무 스케줄 &amp; 전 직원 전자서명·급여명세서</h2>
+            <p>전 직원 월간 근무표 조회 · 근무약사/일반직원 전원 전자서명 영구 보관 · 급여명세서 열람</p>
           </div>
         </div>
       </div>
 
       <div class="pop-catchphrase">
         <span>🗓️</span>
-        <span>이번 달 근무표를 한눈에! 근무약사님은 <span class="hl-red">① 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전자서명(체크)</span>으로 근로조건이 확정·보관됩니다!</span>
+        <span>이번 달 근무표를 한눈에! 근무약사·일반직원 모두 <span class="hl-red">① 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전자서명(체크)</span>으로 영구 보관됩니다!</span>
       </div>
 
       <div class="pop-body">
@@ -1626,7 +1625,7 @@
           <div class="when-grid">
             <div class="when-item">📅 오늘과 이번 주에 나와 함께 근무하는 약사님/직원 시간대를 확인할 때</div>
             <div class="when-item">✏️ 매월 내 근무 스케줄(출퇴근 시간 또는 OFF 휴무)을 입력·제출할 때</div>
-            <div class="when-item">✍️ <strong>[근무약사 전용]</strong> 약사 근로계약서 제3조에 따라 승인된 월간 스케줄에 전자서명(체크)하고 확인서를 열람·인쇄할 때</div>
+            <div class="when-item">✍️ <strong>[전 직원 공통]</strong> 승인된 월간 스케줄에 전자서명(체크)하고 확인서를 클라우드에 영구 보관·인쇄할 때</div>
             <div class="when-item">💵 내 월간 근로시간 집계 내역과 급여명세서를 확인할 때</div>
           </div>
         </div>
@@ -1635,7 +1634,7 @@
           <div class="step-card">
             <div class="step-num">1</div>
             <div class="step-content">
-              <h4>스마트 필터 활용: <span class="ui-btn-mock outline">전체 / 약사만</span> & <span class="ui-btn-mock outline">근무자만 보기 / OFF 포함</span></h4>
+              <h4>스마트 필터 활용: <span class="ui-btn-mock outline">전체 / 약사만</span> &amp; <span class="ui-btn-mock outline">근무자만 보기 / OFF 포함</span></h4>
               <p>달력이 복잡해 보일 때는 <strong>[근무자만 보기]</strong> 모드로 두면 실제 출근하는 직원과 근무 시간대(예: <code>(09-18)</code>, <code>(10-22)</code>)만 깔끔하게 컬러 배지로 표시됩니다.</p>
             </div>
           </div>
@@ -1651,8 +1650,8 @@
           <div class="step-card">
             <div class="step-num">3</div>
             <div class="step-content">
-              <h4>✍️ [근무약사 전용] 약사 근로계약서 제3조: <span class="ui-btn-mock blue">☑️ 약사 전자서명(체크) 확정 및 보관</span></h4>
-              <p>근무약사님은 <strong>① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 약사 전자서명(체크)</strong> 3단계 프로세스로 종이 스케줄표 서명을 대신하여 근로조건 서면명시 효력이 완성됩니다. 체크 후 보관 시 고화질 전자서명 확인서가 <strong>클라우디너리(Cloudinary) 및 클라우드 DB에 영구 보관</strong>되며, 모바일/PC에서 <span class="ui-btn-mock">📄 보관본 열람·인쇄</span>가 가능합니다. <span class="mark-yellow">(보관본 해제는 대표약국장님만 가능)</span></p>
+              <h4>✍️ [근무약사 · 일반직원 전원] <span class="ui-btn-mock blue">☑️ 전자서명(체크) 확정 및 영구 보관</span></h4>
+              <p>근무약사와 일반직원 모두 <strong>① 인트라넷 달력 입력 ➔ ② 약국장 승인 ➔ ③ 전자서명(체크)</strong> 3단계 프로세스로 종이 스케줄표 서명을 대신하여 근로조건 확인 효력이 완성됩니다. 체크 후 보관 시 고화질 전자서명 확인서가 <strong>클라우디너리(Cloudinary) 및 클라우드 DB에 영구 보관</strong>되며, 모바일/PC에서 <span class="ui-btn-mock">📄 보관본 열람·인쇄</span>가 가능합니다. <span class="mark-yellow">(보관본 해제는 대표약국장님만 가능)</span></p>
             </div>
           </div>
 
@@ -1679,21 +1678,22 @@
         <div class="pop-title-row">
           <div class="pop-big-icon" style="color:#059669;">🌴</div>
           <div class="pop-title-text">
-            <h2>연차대장 & 연차 전용 달력</h2>
-            <p>근로기준법 제60조 기준 내 잔여 연차 실시간 조회 및 모바일 간편 휴가 신청</p>
+            <h2>연차대장 &amp; 연차 전용 달력 (월급제 정직원 전용)</h2>
+            <p>근로기준법 제60조 기준 월급제 일반직원 잔여 연차 실시간 조회 및 모바일 간편 휴가 신청</p>
           </div>
         </div>
       </div>
 
       <div class="pop-catchphrase">
         <span>🏖️</span>
-        <span>"내 연차가 며칠 남았지?" 물어볼 필요 없이 <span class="hl-red">내 마이대시보드에서 실시간 조회 & 10초 만에 신청</span>하세요!</span>
+        <span>"내 연차가 며칠 남았지?" 물어볼 필요 없이 <span class="hl-red">내 마이대시보드에서 실시간 조회 &amp; 10초 만에 신청</span>하세요!</span>
       </div>
 
       <div class="pop-body">
         <div class="when-box">
-          <span class="section-tag tag-when"><i class="fas fa-shield-heart"></i> 철저한 개인 프라이버시 보호 & 자동 산정</span>
+          <span class="section-tag tag-when"><i class="fas fa-shield-heart"></i> 운영 대상 &amp; 개인 프라이버시 보호</span>
           <div class="when-grid">
+            <div class="when-item">👥 <strong>월급제 일반직원 전용</strong> : 연차대장 및 달력은 월급제 정직원만 표시됩니다. (시급제 직원·근무약사·예비인력 제외)</div>
             <div class="when-item">🔒 일반 직원으로 로그인하면 <strong>오직 본인의 입사일·발생연차·사용연차·잔여연차</strong>만 프라이빗하게 보입니다.</div>
             <div class="when-item">📅 하단 <strong>연차 전용 달력</strong>에서 다른 직원과 휴가 일정이 겹치지 않는지 미리 확인할 수 있습니다.</div>
           </div>
@@ -1813,18 +1813,18 @@
       <div class="pop-body">
         <div class="two-col-grid">
           <div class="mini-pop-card" style="border-color:#cbd5e1; background:#ffffff;">
-            <h4 style="color:#0f172a;"><i class="fas fa-book-medical" style="color:#059669;"></i> 📜 365메디스타약국 취업규칙 전문</h4>
+            <h4 style="color:#0f172a;"><i class="fas fa-book-medical" style="color:#059669;"></i> 📜 365메디스타약국 취업규칙 전문 (2027.01.01 개정판)</h4>
             <ul>
               <li>근로시간, 휴게시간, 휴일 및 연차유급휴가 기준</li>
               <li>표준 복무 수칙, 복장 및 고객 응대 매뉴얼</li>
-              <li>급여 산정 기준 및 퇴직금·복리후생 규정을 언제든 투명하게 열람할 수 있습니다.</li>
+              <li>급여 산정 기준 및 퇴직금·복리후생 규정을 언제든 열람하고 <strong>취업규칙 PDF / 인쇄</strong>로 확인할 수 있습니다.</li>
             </ul>
           </div>
           <div class="mini-pop-card" style="border-color:#fde68a; background:#fffbeb;">
-            <h4 style="color:#92400e;"><i class="fas fa-phone-volume" style="color:#d97706;"></i> ☎️ 약국 운영 지원 연락망 센터</h4>
+            <h4 style="color:#92400e;"><i class="fas fa-phone-volume" style="color:#d97706;"></i> ☎️ 약국 운영 지원 연락망 센터 (대표: 031-853-1817)</h4>
             <ul>
               <li><strong>⚡ 원터치 퀵 태그</strong>: <code>#지오영</code> <code>#백제약품</code> <code>#한미약품</code> <code>#JVM조제기</code> <code>#팜IT전산</code> <code>#약봉투</code> 버튼 터치 한 번으로 담당자 번호 검색!</li>
-              <li><strong>4대 분류</strong>: 365메디스타 가족(직원) / 의약품 도매·제약사 / 전산·조제장비 / 시설·소모품</li>
+              <li><strong>내부인력(약국패밀리)</strong>: <code>전체</code> / <code>👨‍⚕️ 약사진</code> / <code>👨‍💼 일반직원</code> 통합 분류 + 의약품 도매·전산장비·시설 연락망</li>
             </ul>
           </div>
         </div>
