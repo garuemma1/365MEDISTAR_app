@@ -67,7 +67,7 @@ window.SheetsSync = (function () {
 
   // 365메디스타약국 초기 로그인 10인 정식 명부 (문성도, 권명주, 간영자, 양윤지, 김동완, 유호종, 김배영, 이정은, 이성은, 최종현)
   const INITIAL_EMPLOYEES = [
-    { id: 'emp_1', username: 'garuemma@naver.com', email: 'garuemma@naver.com', passcode: '367900', name: '문성도', role: '약국장', position: '대표약사', payType: 'DIRECTOR', joinDate: '2012-11-12', weekdayRate: 45000, holidayRate: 45000, hourlyRate: 45000, baseMonthlySalary: 2717000, phone: '010-6483-4342', usedLeave: 0, pendingLeave: 0, memo: '365메디스타약국 대표약사 최고 관리자 계정', allowedTabs: [...ALL_SYSTEM_TABS], updatedAt: 0 },
+    { id: 'emp_1', username: 'garuemma@naver.com', email: 'garuemma@naver.com', passcode: '367900', name: '문성도', role: '약국장', position: '대표약사', payType: 'DIRECTOR', joinDate: '2027-01-01', weekdayRate: 45000, holidayRate: 45000, hourlyRate: 45000, baseMonthlySalary: 2717000, phone: '010-6483-4342', usedLeave: 0, pendingLeave: 0, memo: '365메디스타약국 대표약사 최고 관리자 계정', allowedTabs: [...ALL_SYSTEM_TABS], updatedAt: 0 },
     { id: 'emp_2', username: 'iniha@naver.com', email: 'iniha@naver.com', passcode: '7979', name: '권명주', role: '근무약사', position: '약국전반업무총괄', payType: 'HOURLY', joinDate: '2024-09-06', weekdayRate: 40000, holidayRate: 40000, hourlyRate: 40000, baseMonthlySalary: 0, phone: '010-2385-0402', usedLeave: 0, pendingLeave: 0, memo: '조제 팀장 / 약정시급제 적용 근무약사 (간영자 급여 연동)', allowedTabs: [...ALL_COMMON_TABS], updatedAt: 0 },
     { id: 'emp_3', username: 'yahg7878@naver.com', email: 'yahg7878@naver.com', passcode: 'Ayhc667203!@', name: '양윤지', role: '근무약사', position: '처방검수및일반약재고관리', payType: 'HOURLY', joinDate: '2023-10-04', weekdayRate: 25000, holidayRate: 27000, hourlyRate: 25000, baseMonthlySalary: 0, phone: '010-4726-9807', usedLeave: 0, pendingLeave: 0, memo: '처방검수및일반관리 / 약정시급제 적용 근무약사', allowedTabs: [...ALL_COMMON_TABS], updatedAt: 0 },
     { id: 'emp_4', username: 'steve9650@naver.com', email: 'steve9650@naver.com', passcode: 'kimdw9650@@', name: '김동완', role: '근무약사', position: '처방검수및일반약재고관리', payType: 'HOURLY', joinDate: '2026-03-01', weekdayRate: 23000, holidayRate: 23000, hourlyRate: 23000, baseMonthlySalary: 0, phone: '010-8236-9650', usedLeave: 0, pendingLeave: 0, memo: '처방검수및일반관리 / 약정시급제 적용 근무약사', allowedTabs: [...ALL_COMMON_TABS], updatedAt: 0 },
@@ -811,7 +811,8 @@ window.SheetsSync = (function () {
     emps = emps.map(e => {
       const isDirector = e.role === '약국장' || e.id === 'emp_1' || e.position === '대표약사' || e.position === '대표' || e.username === 'garuemma@naver.com' || (e.name && e.name.includes('문성도'));
       if (isDirector) {
-        return { ...e, role: '약국장', allowedTabs: [...ALL_SYSTEM_TABS] };
+        const fixedJoinDate = (!e.joinDate || e.joinDate === '2012-11-12') ? '2027-01-01' : e.joinDate;
+        return { ...e, role: '약국장', joinDate: fixedJoinDate, allowedTabs: [...ALL_SYSTEM_TABS] };
       }
       let allowed = (permMap && Array.isArray(permMap[e.id]))
         ? [...permMap[e.id]]

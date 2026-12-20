@@ -503,7 +503,7 @@ window.StaffDirectoryModule = (function () {
               </div>
 
               <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
-                <span class="text-muted"><i class="fas fa-calendar-alt text-warning"></i> 입사 일자:</span>
+                <span class="text-muted"><i class="fas fa-calendar-alt text-warning"></i> ${isDirector ? '오픈 일자:' : '입사 일자:'}</span>
                 <span class="font-bold">${emp.joinDate}</span>
               </div>
 
