@@ -188,7 +188,11 @@ if (typeof window.GoogleSheetsClient === 'undefined') {
     }
 
     async ping() {
-      return { success: true, mode: 'configured' };
+      return await this.request('GET', { action: 'ping' });
+    }
+
+    async createMonth(yymm) {
+      return await this.request('POST', {}, { action: 'createMonth', yymm: String(yymm) });
     }
 
     async getDaily(sheetName, day) {
@@ -3329,7 +3333,8 @@ var UI = {
       }
 
       if (!window.store.availableMonths.includes(window.store.currentYYMM)) {
-        window.store.currentYYMM = window.store.availableMonths[0] || '2608';
+        window.store.currentYYMM = window.store.availableMonths[window.store.availableMonths.length - 1] || '2701';
+        window.store.saveToLocal();
       }
 
       const currentYYMM = window.store.currentYYMM;
@@ -3527,24 +3532,73 @@ var UI = {
     if (window.lucide) window.lucide.createIcons();
   },
 
-  createNewMonth() {
+  async createNewMonth() {
     const input = document.getElementById('new-month-input');
     if (!input) return;
 
     const yymm = input.value.trim();
     if (!/^[0-9]{4}$/.test(yymm)) {
-      alert('연월은 4자리 숫자(YYMM, 예: 2609)로 입력해주세요.');
+      alert('연월은 4자리 숫자(YYMM, 예: 2701)로 입력해주세요.');
       return;
     }
-
-    window.store.setCurrentYYMM(yymm);
 
     const modal = document.getElementById('new-month-modal');
     if (modal) modal.remove();
 
-    this.showToast(`✨ 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월 장부가 성공적으로 생성되었습니다!`);
+    window.store.setCurrentYYMM(yymm);
     this.renderHeader();
     this.renderCurrentView();
+
+    if (window.sheetsClient && window.sheetsClient.isConfigured) {
+      this.showToast(`⏳ 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월 장부 구글시트 확인 및 연동 중...`);
+      try {
+        const pingBefore = await window.sheetsClient.ping();
+        const existingSheets = (pingBefore && Array.isArray(pingBefore.sheets)) ? pingBefore.sheets : [];
+        const alreadyInSheet = existingSheets.includes(yymm);
+
+        if (alreadyInSheet) {
+          await window.store.loadMonthFromSheets(yymm, true);
+          this.renderHeader();
+          this.renderCurrentView();
+          this.showToast(`✨ 구글시트에 있는 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월(${yymm}) 장부를 불러왔습니다!`);
+          return;
+        }
+
+        // 구글시트에 새 월 탭 생성 요청 시도
+        let createdInSheet = false;
+        try {
+          const createRes = await window.sheetsClient.createMonth(yymm);
+          if (createRes && createRes.success && createRes.mode !== 'no-cors' && createRes.mode !== 'iframe-form') {
+            const pingAfter = await window.sheetsClient.ping();
+            if (pingAfter && Array.isArray(pingAfter.sheets) && pingAfter.sheets.includes(yymm)) {
+              createdInSheet = true;
+            }
+          }
+        } catch (createErr) {
+          console.warn('createMonth GAS call warning:', createErr);
+        }
+
+        if (createdInSheet) {
+          await window.store.loadMonthFromSheets(yymm, true);
+          this.renderHeader();
+          this.renderCurrentView();
+          this.showToast(`✨ 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월(${yymm}) 장부가 앱과 구글시트에 모두 생성되었습니다!`);
+        } else {
+          this.showToast(`✅ 앱에 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월(${yymm}) 장부가 추가되었습니다.`);
+          alert(
+            `✅ 앱에 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월(${yymm}) 장부가 추가되었습니다!\n\n` +
+            `📌 현재 구글시트 파일에 [${yymm}] 탭이 아직 없습니다.\n` +
+            `구글시트에서 기존 [2701] · [2701결산] 탭을 우클릭 → [사본 복사] 후 이름을 [${yymm}] · [${yymm}결산]으로 변경하시고\n` +
+            `앱 상단의 [전체 시트 동기화]를 누르시면 즉시 연동됩니다!`
+          );
+        }
+      } catch (err) {
+        console.warn('createNewMonth sheet sync error:', err);
+        this.showToast(`✅ 앱에 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월 장부가 생성되었습니다!`);
+      }
+    } else {
+      this.showToast(`✨ 20${yymm.substring(0,2)}년 ${yymm.substring(2,4)}월 장부가 성공적으로 생성되었습니다!`);
+    }
   }
 };
 
