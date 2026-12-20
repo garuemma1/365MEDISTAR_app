@@ -5,7 +5,9 @@
  * - 코페이 POS(글자 전용) 보완용 현장 다중 사진(최대 5장) + 초성 검색 + 위치 이동 타임라인 추적
  */
 window.MedicineLocationModule = (function () {
+  let activeStorageTab = 'FLOOR1'; // 'FLOOR1' (1층 매대) | 'MEZZANINE' (복층 창고 짝/박스)
   let activeCategory = 'ALL';
+  let mezzOnlyInStock = false;     // 복층 창고: 보유중(>0)만 보기 토글
   let searchQuery = '';
   let excelPageLimit = 60;
 
@@ -59,6 +61,54 @@ window.MedicineLocationModule = (function () {
     { id: 'ZONE_EVENT', name: '🎉 이벤트코너', icon: 'fa-gift', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
     { id: 'ZONE_POPUP', name: '✨ 팝업코너', icon: 'fa-star', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
   ];
+
+  // 🏗️ 복층 창고(짝/박스) 기본 구역 (복층 1번~6번 렉 + 복층 바닥/파렛트)
+  const BASE_MEZZANINE_ZONES = [
+    { id: 'MEZZ_1', name: '복층 1번 렉', icon: 'fa-layer-group', color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
+    { id: 'MEZZ_2', name: '복층 2번 렉', icon: 'fa-layer-group', color: '#0891b2', bg: '#ecfeff', border: '#a5f3fc' },
+    { id: 'MEZZ_3', name: '복층 3번 렉', icon: 'fa-layer-group', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+    { id: 'MEZZ_4', name: '복층 4번 렉', icon: 'fa-layer-group', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    { id: 'MEZZ_5', name: '복층 5번 렉', icon: 'fa-layer-group', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+    { id: 'MEZZ_6', name: '복층 6번 렉', icon: 'fa-layer-group', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+    { id: 'MEZZ_FLOOR', name: '📦 복층 바닥/파렛트', icon: 'fa-pallet', color: '#dc2626', bg: '#fff1f2', border: '#fecdd3' }
+  ];
+
+  function isMezzanineItem(item) {
+    if (!item) return false;
+    return item.storageType === 'MEZZANINE' || String(item.zoneId || '').startsWith('MEZZ_');
+  }
+
+  function getMezzanineZones() {
+    try {
+      const customRaw = localStorage.getItem('mds_custom_mezz_zones_v1');
+      if (customRaw) {
+        const parsed = JSON.parse(customRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return BASE_MEZZANINE_ZONES;
+  }
+
+  function addNextMezzanineZone() {
+    const zones = [...getMezzanineZones()];
+    const numZones = zones.filter(z => /^MEZZ_\d+$/.test(z.id));
+    const nextNum = numZones.length + 1;
+    const customLabel = prompt(`새로 추가할 복층 창고 구역 이름을 입력하세요 (기본값: 복층 ${nextNum}번 렉):`, `복층 ${nextNum}번 렉`);
+    if (!customLabel || !customLabel.trim()) return;
+    const newId = 'MEZZ_' + Date.now();
+    zones.splice(numZones.length, 0, {
+      id: newId,
+      name: customLabel.trim(),
+      icon: 'fa-layer-group',
+      color: '#4f46e5',
+      bg: '#eef2ff',
+      border: '#c7d2fe'
+    });
+    try {
+      localStorage.setItem('mds_custom_mezz_zones_v1', JSON.stringify(zones));
+    } catch (e) {}
+    render('module-content');
+  }
 
   function getZones() {
     try {
@@ -254,104 +304,160 @@ window.MedicineLocationModule = (function () {
     const container = document.getElementById(containerId || 'module-content');
     if (!container) return;
 
-    const items = getStorageData();
-    const zones = getZones();
+    const allItems = getStorageData();
+    const floor1Items = allItems.filter(i => !isMezzanineItem(i));
+    const mezzItems = allItems.filter(i => isMezzanineItem(i));
+    const mezzInStockItems = mezzItems.filter(i => Number(i.stockQty || 0) > 0);
+    const mezzTotalUnits = mezzItems.reduce((sum, i) => sum + Math.max(0, Number(i.stockQty || 0)), 0);
+
+    const isMezzTab = activeStorageTab === 'MEZZANINE';
+    const currentTabItems = isMezzTab
+      ? (mezzOnlyInStock ? mezzInStockItems : mezzItems)
+      : floor1Items;
+    const zones = isMezzTab ? getMezzanineZones() : getZones();
     const catalogCount = getExcelCatalog().length;
 
-    const filtered = filterRegisteredItems(items, activeCategory, searchQuery);
+    const filtered = filterRegisteredItems(currentTabItems, activeCategory, searchQuery);
     const sortedFiltered = sortItems(filtered);
-    const excelResult = filterExcelCatalog(items, searchQuery, activeCategory === 'EXCEL_DB');
+    // 1층 매대 탭에서 검색 시 복층 창고 일치 품목도 함께 노출 (교차 통합 검색)
+    const crossMezzMatches = (!isMezzTab && searchQuery.trim())
+      ? sortItems(filterRegisteredItems(mezzItems, 'ALL', searchQuery))
+      : [];
+    const excelResult = filterExcelCatalog(currentTabItems, searchQuery, activeCategory === 'EXCEL_DB');
 
     const html = `
-      <div class="module-header flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-4 sm:mb-5">
+      <div class="module-header flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-4">
         <div class="space-y-1">
           <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
-            <i class="fas fa-boxes-packing text-blue-600"></i>
-            <span>💊 일반약 위치 관리 & 엑셀 품목 검색</span>
-            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">초기 엑셀 ${catalogCount.toLocaleString()}품목 탑재 완료</span>
+            <i class="fas ${isMezzTab ? 'fa-warehouse text-indigo-600' : 'fa-boxes-packing text-blue-600'}"></i>
+            <span>${isMezzTab ? '🏗️ 복층 창고 보관 대장 (짝·박스 대량사입)' : '💊 일반약 위치 관리 & 엑셀 품목 검색'}</span>
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">초기 엑셀 ${catalogCount.toLocaleString()}품목 탑재</span>
           </h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-keep">
-            코페이 POS에서 지원하지 않는 <strong>매대 사진(원거리+근거리) · 번호식 매대 구역(1번~18번) · 냉장고/창고/투약매대/이벤트·팝업코너</strong>를 실시간 공유합니다.
+            ${isMezzTab
+              ? '1층 매대에 두기 어려운 <strong>대량사입 품목 및 짝·박스 단위 여분 재고</strong>를 복층 렉별로 관리하고 <strong>[-1 꺼냄] / [+1 입고]</strong>로 실시간 차감합니다.'
+              : '코페이 POS에서 지원하지 않는 <strong>매대 사진(원거리+근거리) · 번호식 매대 구역(1번~18번) · 복층 창고(짝/박스) 연동</strong>을 실시간 공유합니다.'}
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <label for="med-excel-upload-input" class="flex-1 sm:flex-initial btn font-bold text-xs px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer" title="코페이 POS 또는 약국 품목 엑셀/CSV 일괄 추가 업로드">
-            <i class="fas fa-file-excel"></i>
-            <span>📥 엑셀 품목 추가 업로드</span>
-          </label>
-          <input type="file" id="med-excel-upload-input" accept=".csv,.txt,.xlsx,.xls" style="display:none;" onchange="MedicineLocationModule.handleExcelFileUpload(this)">
+          ${!isMezzTab ? `
+            <label for="med-excel-upload-input" class="flex-1 sm:flex-initial btn font-bold text-xs px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer" title="코페이 POS 또는 약국 품목 엑셀/CSV 일괄 추가 업로드">
+              <i class="fas fa-file-excel"></i>
+              <span>📥 엑셀 품목 추가</span>
+            </label>
+            <input type="file" id="med-excel-upload-input" accept=".csv,.txt,.xlsx,.xls" style="display:none;" onchange="MedicineLocationModule.handleExcelFileUpload(this)">
+          ` : ''}
 
-          <button type="button" class="flex-1 sm:flex-initial btn btn-primary font-bold text-xs px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-md transition flex items-center justify-center gap-1.5 whitespace-nowrap" onclick="MedicineLocationModule.openCreateModal()">
+          <button type="button" class="flex-1 sm:flex-initial btn btn-primary font-bold text-xs px-3.5 py-2.5 rounded-xl ${isMezzTab ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-blue-600 hover:bg-blue-500'} text-white shadow-md transition flex items-center justify-center gap-1.5 whitespace-nowrap" onclick="MedicineLocationModule.openCreateModal()">
             <i class="fas fa-plus-circle"></i>
-            <span>+ 새 약품 위치 등록</span>
+            <span>${isMezzTab ? '+ 복층 창고(짝/박스) 등록' : '+ 새 약품 위치 등록'}</span>
           </button>
         </div>
       </div>
 
-      <!-- 🔍 1. 실시간 통합 검색 바 (초성 검색 & 엑셀 DB 9,610품목 연동) -->
+      <!-- 🔀 0. 1층 매대 위치 vs 복층 창고(짝/박스) 2단 메인 탭 바 -->
+      <div class="grid grid-cols-2 gap-2.5 mb-4">
+        <button type="button" onclick="MedicineLocationModule.setStorageTab('FLOOR1')" class="p-3 sm:p-3.5 rounded-2xl border-2 transition text-left flex items-center justify-between gap-2 ${!isMezzTab ? 'bg-blue-600 border-blue-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-blue-300'}">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-black flex items-center gap-1.5">
+              <span>🏪 1층 매대 위치</span>
+            </div>
+            <div class="text-[11px] font-semibold mt-0.5 truncate ${!isMezzTab ? 'text-blue-100' : 'text-slate-400'}">
+              1~18번 구역 · 냉장고 · 투약매대 · 이벤트/팝업
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl text-xs font-black shrink-0 ${!isMezzTab ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
+            ${floor1Items.length}건
+          </span>
+        </button>
+
+        <button type="button" onclick="MedicineLocationModule.setStorageTab('MEZZANINE')" class="p-3 sm:p-3.5 rounded-2xl border-2 transition text-left flex items-center justify-between gap-2 ${isMezzTab ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-300'}">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-black flex items-center gap-1.5">
+              <span>🏗️ 복층 창고 (짝/박스)</span>
+            </div>
+            <div class="text-[11px] font-semibold mt-0.5 truncate ${isMezzTab ? 'text-indigo-100' : 'text-slate-400'}">
+              대량사입 · 박스 보관 · 총 ${mezzTotalUnits.toLocaleString()}짝/박스 보유
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl text-xs font-black shrink-0 ${isMezzTab ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">
+            ${mezzInStockItems.length}품목
+          </span>
+        </button>
+      </div>
+
+      <!-- 🔍 1. 실시간 통합 검색 바 (초성 검색 & 1층+복층+엑셀DB 동시 검색) -->
       <div class="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-4 sm:mb-5 space-y-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <div class="relative flex-grow">
             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input type="text" id="med-search-input" value="${escapeHTML(searchQuery)}" oninput="MedicineLocationModule.handleSearch(this.value)" placeholder="약품명, 초성(예: ㅌㅇㄹㄴ), 매대 번호(예: 1번, 3번), 바코드 검색... (엑셀 9,610품목 동시 검색)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500">
+            <input type="text" id="med-search-input" value="${escapeHTML(searchQuery)}" oninput="MedicineLocationModule.handleSearch(this.value)" placeholder="${isMezzTab ? '복층 창고 품목명, 초성(예: ㅎㅁㅅ), 복층 렉 번호 검색... (엑셀 DB 동시 검색)' : '약품명, 초성(예: ㅌㅇㄹㄴ), 매대 번호 검색... (1층 + 복층창고 + 엑셀 9,610품목 동시 검색)'}" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500">
             <button id="med-search-clear-btn" onclick="MedicineLocationModule.handleSearch('')" style="display:${searchQuery ? 'block' : 'none'};" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✖</button>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 bg-blue-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl whitespace-nowrap border border-blue-200">
-              <i class="fas fa-map-marker-alt text-blue-600"></i>
-              <span>위치등록 완료: <strong class="text-blue-600 dark:text-blue-400 text-sm font-black">${items.length}</strong>개</span>
-            </div>
+            ${isMezzTab ? `
+              <button type="button" onclick="MedicineLocationModule.toggleMezzOnlyInStock()" class="flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl whitespace-nowrap border transition ${mezzOnlyInStock ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'}">
+                <i class="fas ${mezzOnlyInStock ? 'fa-check-square' : 'fa-filter'}"></i>
+                <span>${mezzOnlyInStock ? '보유중만 보기 ON' : '보유중만 보기 (소진제외)'}</span>
+              </button>
+            ` : `
+              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 bg-blue-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl whitespace-nowrap border border-blue-200">
+                <i class="fas fa-map-marker-alt text-blue-600"></i>
+                <span>1층 등록: <strong class="text-blue-600 dark:text-blue-400 text-sm font-black">${floor1Items.length}</strong>개</span>
+              </div>
+            `}
             <button type="button" onclick="MedicineLocationModule.filterCategory('EXCEL_DB')" class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl whitespace-nowrap border transition ${activeCategory === 'EXCEL_DB' ? 'bg-emerald-600 text-white border-emerald-600 shadow' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'}">
               <i class="fas fa-database"></i>
-              <span>📋 사전탑재 엑셀품목 (${catalogCount.toLocaleString()}개)</span>
+              <span>📋 엑셀품목 (${catalogCount.toLocaleString()}개)</span>
             </button>
           </div>
         </div>
 
-        <!-- 🎯 2. 번호식 구역별 퀵 필터 탭 (1번 구역 ~ 18번 구역 + 냉장고/창고/투약매대/이벤트코너/팝업코너) -->
+        <!-- 🎯 2. 구역별 퀵 필터 탭 (1층 매대 또는 복층 창고 렉) -->
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold whitespace-nowrap pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button type="button" onclick="MedicineLocationModule.filterCategory('ALL')" class="px-3 py-1.5 rounded-full text-xs font-black transition ${activeCategory === 'ALL' ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}">
-            전체 위치등록 (${items.length})
+          <button type="button" onclick="MedicineLocationModule.filterCategory('ALL')" class="px-3 py-1.5 rounded-full text-xs font-black transition ${activeCategory === 'ALL' ? (isMezzTab ? 'bg-indigo-600 text-white shadow' : 'bg-blue-600 text-white shadow') : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}">
+            ${isMezzTab ? `복층 전체 (${currentTabItems.length})` : `전체 위치등록 (${floor1Items.length})`}
           </button>
           ${zones.map(z => {
-            const count = items.filter(i => i.zoneId === z.id).length;
+            const count = currentTabItems.filter(i => i.zoneId === z.id).length;
             const isActive = activeCategory === z.id;
             return `
-              <button type="button" onclick="MedicineLocationModule.filterCategory('${z.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold transition border ${isActive ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'}">
+              <button type="button" onclick="MedicineLocationModule.filterCategory('${z.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold transition border ${isActive ? (isMezzTab ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-blue-600 text-white border-blue-600 shadow') : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'}">
                 <i class="fas ${z.icon}"></i> ${escapeHTML(z.name)} (${count})
               </button>
             `;
           }).join('')}
-          <button type="button" onclick="MedicineLocationModule.addNextNumberZone()" class="px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-50 text-blue-600 border border-dashed border-blue-300 hover:bg-blue-50 transition" title="새 매대 번호 구역 추가">
-            + 구역번호 추가
+          <button type="button" onclick="MedicineLocationModule.${isMezzTab ? 'addNextMezzanineZone()' : 'addNextNumberZone()'}" class="px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-50 ${isMezzTab ? 'text-indigo-600 border-indigo-300 hover:bg-indigo-50' : 'text-blue-600 border-blue-300 hover:bg-blue-50'} border border-dashed transition" title="새 구역 추가">
+            ${isMezzTab ? '+ 복층 구역 추가' : '+ 구역번호 추가'}
           </button>
         </div>
       </div>
 
-      <!-- 🖼️ 3. 약품 카드 그리드 & 엑셀 품목 매칭 컨테이너 -->
+      <!-- 🖼️ 3. 약품 카드 그리드 & 교차 검색 & 엑셀 품목 매칭 컨테이너 -->
       <div id="med-card-grid-container">
-        ${renderCombinedContentHTML(sortedFiltered, items.length, excelResult)}
+        ${renderCombinedContentHTML(sortedFiltered, currentTabItems.length, excelResult, crossMezzMatches, allItems)}
       </div>
 
-      <!-- 📝 4. 신규 등록 / 위치 변경 모달 -->
+      <!-- 📝 4. 신규 등록 / 위치 변경 모달 (1층 매대 + 복층 창고 공용) -->
       <div id="med-location-modal" class="modal-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.75); backdrop-filter:blur(4px); z-index:99999; justify-content:center; align-items:center; padding:16px;">
         <div class="modal-card shadow-2xl" style="background:#ffffff; border-radius:24px; max-width:560px; width:100%; max-height:92vh; overflow-y:auto; padding:26px; position:relative; box-sizing:border-box;">
           <button type="button" onclick="MedicineLocationModule.closeModal()" style="position:absolute; top:20px; right:20px; background:#f1f5f9; border:none; width:34px; height:34px; border-radius:50%; font-size:16px; color:#64748b; cursor:pointer;"><i class="fas fa-times"></i></button>
           
           <div style="display:flex; align-items:center; gap:10px; border-bottom:1.5px solid #f1f5f9; padding-bottom:14px; margin-bottom:18px;">
-            <div style="width:40px; height:40px; border-radius:12px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:20px;">
-              <i class="fas fa-camera-retro"></i>
+            <div style="width:40px; height:40px; border-radius:12px; background:${isMezzTab ? '#eef2ff' : '#eff6ff'}; color:${isMezzTab ? '#4f46e5' : '#2563eb'}; display:flex; align-items:center; justify-content:center; font-size:20px;">
+              <i class="fas ${isMezzTab ? 'fa-warehouse' : 'fa-camera-retro'}"></i>
             </div>
             <div>
-              <h3 id="med-modal-title" style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">일반약 보관 위치 등록</h3>
-              <p style="font-size:12px; color:#64748b; margin:2px 0 0 0;">매대 번호(1번~18번) 및 특별 구역과 현장 사진(원거리+근거리)을 등록하세요.</p>
+              <h3 id="med-modal-title" style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">${isMezzTab ? '복층 창고(짝/박스) 보관 등록' : '일반약 보관 위치 등록'}</h3>
+              <p id="med-modal-subtitle" style="font-size:12px; color:#64748b; margin:2px 0 0 0;">${isMezzTab ? '복층 렉 위치, 짝/박스 수량, 유효기간과 박스 사진을 등록하세요.' : '매대 번호(1번~18번) 및 특별 구역과 현장 사진(원거리+근거리)을 등록하세요.'}</p>
             </div>
           </div>
 
           <form onsubmit="MedicineLocationModule.handleSubmit(event)">
             <input type="hidden" id="med-item-id" value="" />
             <input type="hidden" id="med-edit-type" value="TYPO_FIX" />
+            <input type="hidden" id="med-storage-type" value="${isMezzTab ? 'MEZZANINE' : 'FLOOR1'}" />
 
             <!-- ✏️ 수정 모드 선택 박스 (기존 항목 수정 시에만 표시) -->
             <div id="med-edit-mode-box" class="mb-3" style="display:none; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px;">
@@ -373,20 +479,46 @@ window.MedicineLocationModule = (function () {
                 약품명 및 규격 <span style="color:#ef4444;">*</span>
                 <span style="font-size:11px; color:#059669; font-weight:700; margin-left:6px;">✨ 이름/초성 입력 시 엑셀 DB 자동완성</span>
               </label>
-              <input type="text" id="med-name" required autocomplete="off" oninput="MedicineLocationModule.handleModalNameAutocomplete(this.value)" placeholder="예: 타이레놀정 500mg, 임팩타민 프리미엄 (초성 ㅌㅇㄹㄴ 검색 가능)" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; box-sizing:border-box;" onfocus="this.style.borderColor='#2563eb'" onblur="setTimeout(() => MedicineLocationModule.hideAutocomplete(), 200)" />
+              <input type="text" id="med-name" required autocomplete="off" oninput="MedicineLocationModule.handleModalNameAutocomplete(this.value)" placeholder="예: 활명수, 타이레놀정 500mg (초성 ㅎㅁㅅ, ㅌㅇㄹㄴ 검색 가능)" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; box-sizing:border-box;" onfocus="this.style.borderColor='#2563eb'" onblur="setTimeout(() => MedicineLocationModule.hideAutocomplete(), 200)" />
               <div id="med-name-autocomplete-box" style="display:none; position:absolute; left:0; right:0; top:72px; background:#ffffff; border:1.5px solid #2563eb; border-radius:12px; max-height:210px; overflow-y:auto; z-index:100; box-shadow:0 10px 25px rgba(15,23,42,0.18);"></div>
             </div>
 
             <div class="mb-3">
-              <label class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">매대 구역 번호 선택 <span style="color:#ef4444;">*</span></label>
+              <label id="med-zone-label" class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">${isMezzTab ? '복층 창고 구역 선택' : '매대 구역 번호 선택'} <span style="color:#ef4444;">*</span></label>
               <select id="med-zone-id" required style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; background:#ffffff; box-sizing:border-box;">
                 ${zones.map(z => `<option value="${z.id}">${escapeHTML(z.name)}</option>`).join('')}
               </select>
             </div>
 
+            <!-- 🏗️ 복층 창고 전용 입력 영역 (보관 수량 + 단위 + 유효기간) -->
+            <div id="med-mezz-fields" class="mb-3" style="display:${isMezzTab ? 'block' : 'none'}; background:#eef2ff; border:1.5px solid #c7d2fe; border-radius:14px; padding:12px;">
+              <div style="font-size:12px; font-weight:800; color:#3730a3; margin-bottom:8px;">
+                📦 복층 창고 보관 수량 & 선입선출 유효기간
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:8px;">
+                <div>
+                  <label style="display:block; font-size:11.5px; font-weight:700; color:#4338ca; margin-bottom:4px;">보관 수량 *</label>
+                  <input type="number" id="med-stock-qty" min="0" value="1" style="width:100%; border:1.5px solid #a5b4fc; border-radius:9px; padding:8px 10px; font-size:14px; font-weight:800; background:#ffffff; box-sizing:border-box;" />
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; font-weight:700; color:#4338ca; margin-bottom:4px;">단위</label>
+                  <select id="med-stock-unit" style="width:100%; border:1.5px solid #a5b4fc; border-radius:9px; padding:8px 8px; font-size:13.5px; font-weight:800; background:#ffffff; box-sizing:border-box;">
+                    <option value="짝" selected>짝 (카톤)</option>
+                    <option value="박스">박스</option>
+                    <option value="묶음">묶음</option>
+                    <option value="통">통</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; font-weight:700; color:#4338ca; margin-bottom:4px;">유효기간 (선택)</label>
+                  <input type="month" id="med-expiry-date" style="width:100%; border:1.5px solid #a5b4fc; border-radius:9px; padding:7.5px 8px; font-size:13px; font-weight:700; background:#ffffff; box-sizing:border-box;" />
+                </div>
+              </div>
+            </div>
+
             <div class="mb-3">
-              <label class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">상세 매대 위치 / 창고 여분박스 위치 <span style="font-weight:normal; color:#64748b; font-size:12px;">(선택)</span></label>
-              <input type="text" id="med-location-detail" placeholder="예: 3번 구역 2단 왼쪽 / 여분 박스는 상단 찬장 3번" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; box-sizing:border-box;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#cbd5e1'" />
+              <label class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">${isMezzTab ? '복층 상세 위치 (칸·단·안쪽/바깥쪽)' : '상세 매대 위치 / 창고 여분박스 위치'} <span style="font-weight:normal; color:#64748b; font-size:12px;">(선택)</span></label>
+              <input type="text" id="med-location-detail" placeholder="${isMezzTab ? '예: 복층 2번 렉 맨 아래칸 왼쪽 (대량사입 5짝)' : '예: 3번 구역 2단 왼쪽 / 여분 박스는 상단 찬장 3번'}" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; box-sizing:border-box;" onfocus="this.style.borderColor='#2563eb'" onblur="this.style.borderColor='#cbd5e1'" />
             </div>
 
             <div class="mb-3">
@@ -452,9 +584,16 @@ window.MedicineLocationModule = (function () {
     container.innerHTML = html;
   }
 
-  function renderMedicineCard(item) {
-    const zones = getZones();
-    const zone = zones.find(z => z.id === item.zoneId) || { name: item.zoneName || '1번 구역', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe', icon: 'fa-hashtag' };
+  function renderMedicineCard(item, allItemsRef = null) {
+    const isMezz = isMezzanineItem(item);
+    const zones = isMezz ? getMezzanineZones() : getZones();
+    const zone = zones.find(z => z.id === item.zoneId) || {
+      name: item.zoneName || (isMezz ? '복층 창고' : '1번 구역'),
+      color: isMezz ? '#4f46e5' : '#2563eb',
+      bg: isMezz ? '#eef2ff' : '#eff6ff',
+      border: isMezz ? '#c7d2fe' : '#bfdbfe',
+      icon: isMezz ? 'fa-layer-group' : 'fa-hashtag'
+    };
     const historyList = (item.history && Array.isArray(item.history)) ? item.history : [];
     const historyCount = historyList.length + 1;
     const allPhotos = (item.photos && Array.isArray(item.photos) && item.photos.length > 0)
@@ -462,8 +601,30 @@ window.MedicineLocationModule = (function () {
       : (item.photoUrl ? [item.photoUrl] : []);
     const mainPhoto = allPhotos[0] || '';
 
+    // 1층 매대 카드일 때: 복층 창고에 같은 품목이 보관 중인지 자동 교차 확인
+    const stockQty = isMezz ? Math.max(0, Number(item.stockQty !== undefined ? item.stockQty : 1)) : 0;
+    const stockUnit = item.stockUnit || '짝';
+    const isOutOfStock = isMezz && stockQty <= 0;
+
+    let linkedMezzBadge = '';
+    if (!isMezz && Array.isArray(allItemsRef)) {
+      const keyName = (item.name || '').trim().toLowerCase();
+      const matchedMezz = allItemsRef.filter(m => isMezzanineItem(m) && (m.name || '').trim().toLowerCase() === keyName && Number(m.stockQty || 0) > 0);
+      if (matchedMezz.length > 0) {
+        const totalM = matchedMezz.reduce((s, m) => s + Number(m.stockQty || 0), 0);
+        const mUnit = matchedMezz[0].stockUnit || '짝';
+        const mZone = matchedMezz[0].zoneName || '복층 창고';
+        linkedMezzBadge = `
+          <div onclick="MedicineLocationModule.setStorageTab('MEZZANINE')" class="cursor-pointer bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl p-2 flex items-center justify-between gap-2 transition">
+            <span class="text-xs font-extrabold text-indigo-800">🏗️ 복층 창고 보유: <strong>${totalM}${escapeHTML(mUnit)}</strong> (${escapeHTML(mZone)})</span>
+            <span class="text-[10.5px] font-black text-indigo-600 shrink-0">보기 ›</span>
+          </div>
+        `;
+      }
+    }
+
     return `
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md transition relative">
+      <div class="bg-white dark:bg-slate-900 border ${isOutOfStock ? 'border-rose-200 opacity-75' : (isMezz ? 'border-indigo-200 dark:border-indigo-900/60' : 'border-slate-200 dark:border-slate-800')} rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md transition relative">
         <div>
           <!-- 사진 보관 뷰 영역 -->
           <div class="relative w-full h-40 sm:h-44 bg-slate-100 dark:bg-slate-950 overflow-hidden border-b border-slate-100 dark:border-slate-800 cursor-pointer" onclick="MedicineLocationModule.openDetailModal('${item.id}')">
@@ -471,13 +632,18 @@ window.MedicineLocationModule = (function () {
               <img src="${mainPhoto}" alt="${escapeHTML(item.name)}" class="w-full h-full object-cover" />
             ` : `
               <div class="flex flex-col items-center justify-center h-full text-slate-400">
-                <i class="fas fa-camera text-2xl mb-1"></i>
+                <i class="fas ${isMezz ? 'fa-warehouse' : 'fa-camera'} text-2xl mb-1"></i>
                 <span class="text-xs font-bold">등록된 사진 없음 (터치하여 상세/사진 추가)</span>
               </div>
             `}
             <span class="absolute top-2.5 left-2.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm" style="background:${zone.bg}; color:${zone.color}; border:1px solid ${zone.border};">
               <i class="fas ${zone.icon}"></i> ${escapeHTML(zone.name)}
             </span>
+            ${isMezz ? `
+              <span class="absolute bottom-2.5 left-2.5 text-xs font-black px-2.5 py-1 rounded-lg shadow-md ${isOutOfStock ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'}">
+                ${isOutOfStock ? '⚠️ 소진됨 (0' + escapeHTML(stockUnit) + ')' : '📦 ' + stockQty + escapeHTML(stockUnit) + ' 보유'}
+              </span>
+            ` : ''}
             ${allPhotos.length > 1 ? `
               <span class="absolute top-2.5 right-2.5 text-[11px] font-black px-2.5 py-1 rounded-full shadow-md bg-black/75 text-white flex items-center gap-1 backdrop-blur-sm">
                 <i class="fas fa-images text-blue-400"></i> 📷 ${allPhotos.length}장
@@ -487,16 +653,45 @@ window.MedicineLocationModule = (function () {
 
           <!-- 카드 정보 본문 -->
           <div class="p-4 space-y-2.5">
-            <h4 class="text-base font-extrabold text-slate-900 dark:text-white leading-tight cursor-pointer break-all" onclick="MedicineLocationModule.openDetailModal('${item.id}')">
-              ${escapeHTML(item.name)}
-            </h4>
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="text-base font-extrabold text-slate-900 dark:text-white leading-tight cursor-pointer break-all" onclick="MedicineLocationModule.openDetailModal('${item.id}')">
+                ${escapeHTML(item.name)}
+              </h4>
+              ${isMezz && item.expiryDate ? `
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
+                  📅 ${escapeHTML(item.expiryDate)}
+                </span>
+              ` : ''}
+            </div>
+
+            ${isMezz ? `
+              <!-- 🏗️ 복층 창고 원터치 수량 입출고 컨트롤 박스 -->
+              <div class="bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">🏗️ 복층 보관 수량</div>
+                  <div class="text-base font-black ${isOutOfStock ? 'text-rose-600' : 'text-indigo-950 dark:text-indigo-100'}">
+                    ${stockQty} <span class="text-xs font-bold">${escapeHTML(stockUnit)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="MedicineLocationModule.adjustMezzQty('${item.id}', -1)" ${stockQty <= 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl text-xs font-black transition shadow-sm ${stockQty <= 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white active:scale-95'}" title="1층 매대 보충용으로 1개 꺼내기">
+                    -1 꺼냄
+                  </button>
+                  <button type="button" onclick="MedicineLocationModule.adjustMezzQty('${item.id}', 1)" class="px-2.5 py-1.5 rounded-xl text-xs font-black bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition active:scale-95" title="추가 사입 1개 입고">
+                    +1 입고
+                  </button>
+                </div>
+              </div>
+            ` : ''}
 
             <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-2.5">
-              <div class="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-0.5">📍 매대 보관 위치</div>
+              <div class="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-0.5">${isMezz ? '📍 복층 창고 상세 위치' : '📍 매대 보관 위치'}</div>
               <div class="text-sm font-black text-blue-900 dark:text-blue-200 break-all">
                 ${escapeHTML(item.locationDetail)}
               </div>
             </div>
+
+            ${linkedMezzBadge}
 
             ${item.posLocationMemo ? `
               <div class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2 font-bold leading-snug">
@@ -578,9 +773,9 @@ window.MedicineLocationModule = (function () {
                     ${entry.b ? `<span class="text-[10px] text-slate-400 font-mono">${escapeHTML(entry.b)}</span>` : ''}
                   </div>
                 </div>
-                <button type="button" onclick="MedicineLocationModule.openCreateModalWithPreset('${jsName}', '${jsMemo}')" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs whitespace-nowrap shadow-sm flex items-center gap-1 shrink-0">
-                  <i class="fas fa-camera"></i>
-                  <span>위치·사진 등록</span>
+                <button type="button" onclick="MedicineLocationModule.openCreateModalWithPreset('${jsName}', '${jsMemo}')" class="px-2.5 py-1.5 rounded-xl ${activeStorageTab === 'MEZZANINE' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-blue-600 hover:bg-blue-500'} text-white font-extrabold text-xs whitespace-nowrap shadow-sm flex items-center gap-1 shrink-0">
+                  <i class="fas ${activeStorageTab === 'MEZZANINE' ? 'fa-warehouse' : 'fa-camera'}"></i>
+                  <span>${activeStorageTab === 'MEZZANINE' ? '복층창고 등록' : '위치·사진 등록'}</span>
                 </button>
               </div>
             `;
@@ -598,27 +793,30 @@ window.MedicineLocationModule = (function () {
     `;
   }
 
-  function renderCombinedContentHTML(sortedFiltered, totalRegisteredCount, excelResult) {
+  function renderCombinedContentHTML(sortedFiltered, totalRegisteredCount, excelResult, crossMezzMatches = [], allItemsRef = null) {
     if (activeCategory === 'EXCEL_DB') {
       return renderExcelCatalogSectionHTML(excelResult);
     }
 
+    const isMezzTab = activeStorageTab === 'MEZZANINE';
     let cardsHtml = '';
     if (!sortedFiltered || sortedFiltered.length === 0) {
       cardsHtml = `
         <div style="text-align:center; padding:44px 20px; background:#ffffff; border-radius:20px; border:1.5px dashed #cbd5e1; margin-top:6px;">
-          <div style="width:54px; height:54px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:24px; margin:0 auto 12px auto;">
-            <i class="fas fa-box-open"></i>
+          <div style="width:54px; height:54px; border-radius:50%; background:${isMezzTab ? '#eef2ff' : '#eff6ff'}; color:${isMezzTab ? '#4f46e5' : '#2563eb'}; display:flex; align-items:center; justify-content:center; font-size:24px; margin:0 auto 12px auto;">
+            <i class="fas ${isMezzTab ? 'fa-warehouse' : 'fa-box-open'}"></i>
           </div>
           <h3 style="font-size:16px; font-weight:800; color:#0f172a; margin-bottom:6px;">
-            ${totalRegisteredCount === 0 ? '아직 사진/매대위치가 확정된 일반약이 없습니다.' : '일치하는 매대 위치 등록 약품이 없습니다.'}
+            ${isMezzTab
+              ? (totalRegisteredCount === 0 ? '아직 복층 창고에 등록된 짝·박스 품목이 없습니다.' : '일치하는 복층 창고 품목이 없습니다.')
+              : (totalRegisteredCount === 0 ? '아직 사진/매대위치가 확정된 일반약이 없습니다.' : '일치하는 매대 위치 등록 약품이 없습니다.')}
           </h3>
           <p style="font-size:13px; color:#64748b; margin-bottom:14px;">
-            위 검색창에 약 이름이나 초성(예: <b>ㅌㅇㄹㄴ</b>)을 입력하시면 <b>사전 탑재된 9,610개 엑셀 품목</b>이 즉시 나타나 사진만 찍어 3초 만에 등록하실 수 있습니다!
+            위 검색창에 약 이름이나 초성(예: <b>ㅎㅁㅅ, ㅌㅇㄹㄴ</b>)을 입력하시면 <b>사전 탑재된 9,610개 엑셀 품목</b>이 즉시 나타나 3초 만에 등록하실 수 있습니다!
           </p>
           <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary font-bold" onclick="MedicineLocationModule.openCreateModal()" style="border-radius:10px; padding:9px 18px; font-size:13px;">
-              <i class="fas fa-plus"></i> 새 약품 위치 등록하기
+            <button type="button" class="btn btn-primary font-bold" onclick="MedicineLocationModule.openCreateModal()" style="border-radius:10px; padding:9px 18px; font-size:13px; background:${isMezzTab ? '#4f46e5' : '#2563eb'}; border:none;">
+              <i class="fas fa-plus"></i> ${isMezzTab ? '복층 창고(짝/박스) 등록하기' : '새 약품 위치 등록하기'}
             </button>
             <button type="button" onclick="MedicineLocationModule.filterCategory('EXCEL_DB')" style="border-radius:10px; padding:9px 18px; font-size:13px; font-weight:800; background:#ecfdf5; color:#047857; border:1.5px solid #6ee7b7; cursor:pointer;">
               <i class="fas fa-list-ul"></i> 📋 초기 엑셀 9,610품목 전체 보기
@@ -629,12 +827,33 @@ window.MedicineLocationModule = (function () {
     } else {
       cardsHtml = `
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-          ${sortedFiltered.map(item => renderMedicineCard(item)).join('')}
+          ${sortedFiltered.map(item => renderMedicineCard(item, allItemsRef)).join('')}
         </div>
       `;
     }
 
-    return cardsHtml + renderExcelCatalogSectionHTML(excelResult);
+    // 🔍 1층 매대 탭에서 검색했을 때 복층 창고에도 일치 품목이 있으면 바로 아래에 교차 노출!
+    let crossMezzHtml = '';
+    if (!isMezzTab && Array.isArray(crossMezzMatches) && crossMezzMatches.length > 0) {
+      crossMezzHtml = `
+        <div class="mt-5 bg-indigo-50/60 dark:bg-indigo-950/20 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-sm sm:text-base font-extrabold text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-xs font-black">🏗️ 복층 창고 검색 결과</span>
+              <span>총 ${crossMezzMatches.length}품목 발견</span>
+            </h3>
+            <button type="button" onclick="MedicineLocationModule.setStorageTab('MEZZANINE')" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold">
+              복층 창고 탭에서 보기 ›
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+            ${crossMezzMatches.map(item => renderMedicineCard(item, allItemsRef)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    return cardsHtml + crossMezzHtml + renderExcelCatalogSectionHTML(excelResult);
   }
 
   let selectedMedPhotos = []; // [{ id, data, isNew }]
@@ -771,22 +990,55 @@ window.MedicineLocationModule = (function () {
     }
   }
 
+  function configureModalStorageUI(storageType, selectedZoneId) {
+    const isMezz = storageType === 'MEZZANINE';
+    const typeEl = document.getElementById('med-storage-type');
+    if (typeEl) typeEl.value = isMezz ? 'MEZZANINE' : 'FLOOR1';
+
+    const zones = isMezz ? getMezzanineZones() : getZones();
+    const zoneSelect = document.getElementById('med-zone-id');
+    if (zoneSelect) {
+      zoneSelect.innerHTML = zones.map(z => `<option value="${z.id}">${escapeHTML(z.name)}</option>`).join('');
+      const validZone = zones.some(z => z.id === selectedZoneId) ? selectedZoneId : (zones[0] ? zones[0].id : (isMezz ? 'MEZZ_1' : 'ZONE_1'));
+      zoneSelect.value = validZone;
+    }
+
+    const mezzFields = document.getElementById('med-mezz-fields');
+    if (mezzFields) mezzFields.style.display = isMezz ? 'block' : 'none';
+
+    const zoneLabel = document.getElementById('med-zone-label');
+    if (zoneLabel) zoneLabel.innerHTML = `${isMezz ? '복층 창고 구역 선택' : '매대 구역 번호 선택'} <span style="color:#ef4444;">*</span>`;
+  }
+
   function openCreateModal() {
     openCreateModalWithPreset('', '');
   }
 
   function openCreateModalWithPreset(presetName, presetPosMemo) {
-    const zones = getZones();
-    const defaultZone = (activeCategory !== 'ALL' && activeCategory !== 'EXCEL_DB') ? activeCategory : (zones[0] ? zones[0].id : 'ZONE_1');
+    const isMezz = activeStorageTab === 'MEZZANINE';
+    const zones = isMezz ? getMezzanineZones() : getZones();
+    const defaultZone = (activeCategory !== 'ALL' && activeCategory !== 'EXCEL_DB')
+      ? activeCategory
+      : (zones[0] ? zones[0].id : (isMezz ? 'MEZZ_1' : 'ZONE_1'));
+
     document.getElementById('med-item-id').value = '';
-    document.getElementById('med-modal-title').innerText = presetName ? `📸 [${presetName}] 위치·사진 등록` : '일반약 보관 위치 등록';
+    document.getElementById('med-modal-title').innerText = presetName
+      ? (isMezz ? `🏗️ [${presetName}] 복층 창고 등록` : `📸 [${presetName}] 위치·사진 등록`)
+      : (isMezz ? '🏗️ 복층 창고(짝/박스) 보관 등록' : '일반약 보관 위치 등록');
     const modeBox = document.getElementById('med-edit-mode-box');
     if (modeBox) modeBox.style.display = 'none';
     setEditMode('TYPO_FIX');
+    configureModalStorageUI(isMezz ? 'MEZZANINE' : 'FLOOR1', defaultZone);
+
     document.getElementById('med-name').value = presetName || '';
     document.getElementById('med-name').readOnly = false;
-    document.getElementById('med-zone-id').value = defaultZone;
     document.getElementById('med-location-detail').value = '';
+    const qtyEl = document.getElementById('med-stock-qty');
+    if (qtyEl) qtyEl.value = 1;
+    const unitEl = document.getElementById('med-stock-unit');
+    if (unitEl) unitEl.value = '짝';
+    const expEl = document.getElementById('med-expiry-date');
+    if (expEl) expEl.value = '';
     const posMemoEl = document.getElementById('med-pos-memo');
     if (posMemoEl) posMemoEl.value = presetPosMemo || '';
     document.getElementById('med-notes').value = '';
@@ -859,16 +1111,25 @@ window.MedicineLocationModule = (function () {
     const target = items.find(i => i.id === id);
     if (!target) return;
 
-    const zones = getZones();
+    const isMezz = isMezzanineItem(target);
     document.getElementById('med-item-id').value = target.id;
-    document.getElementById('med-modal-title').innerText = `✏️ [${target.name}] 오타 수정 및 위치 변경`;
+    document.getElementById('med-modal-title').innerText = isMezz
+      ? `🏗️ [${target.name}] 복층 창고 수정`
+      : `✏️ [${target.name}] 오타 수정 및 위치 변경`;
     const modeBox = document.getElementById('med-edit-mode-box');
     if (modeBox) modeBox.style.display = 'block';
     setEditMode(initialMode || 'TYPO_FIX');
+    configureModalStorageUI(isMezz ? 'MEZZANINE' : 'FLOOR1', target.zoneId);
+
     document.getElementById('med-name').value = target.name || '';
     document.getElementById('med-name').readOnly = false;
-    document.getElementById('med-zone-id').value = target.zoneId || (zones[0] ? zones[0].id : 'ZONE_1');
     document.getElementById('med-location-detail').value = target.locationDetail || '';
+    const qtyEl = document.getElementById('med-stock-qty');
+    if (qtyEl) qtyEl.value = (target.stockQty !== undefined && target.stockQty !== null) ? target.stockQty : 1;
+    const unitEl = document.getElementById('med-stock-unit');
+    if (unitEl) unitEl.value = target.stockUnit || '짝';
+    const expEl = document.getElementById('med-expiry-date');
+    if (expEl) expEl.value = target.expiryDate || '';
     const posMemoEl = document.getElementById('med-pos-memo');
     if (posMemoEl) posMemoEl.value = target.posLocationMemo || '';
     document.getElementById('med-notes').value = target.notes || '';
@@ -919,14 +1180,27 @@ window.MedicineLocationModule = (function () {
         return;
       }
 
-      const zones = getZones();
+      const storageTypeElem = document.getElementById('med-storage-type');
+      const storageType = storageTypeElem ? storageTypeElem.value : (activeStorageTab === 'MEZZANINE' ? 'MEZZANINE' : 'FLOOR1');
+      const isMezz = storageType === 'MEZZANINE';
+
+      const zones = isMezz ? getMezzanineZones() : getZones();
       const zoneIdElem = document.getElementById('med-zone-id');
-      const zoneId = zoneIdElem ? zoneIdElem.value : 'ZONE_1';
+      const zoneId = zoneIdElem ? zoneIdElem.value : (isMezz ? 'MEZZ_1' : 'ZONE_1');
       const zoneObj = zones.find(z => z.id === zoneId);
-      const zoneName = zoneObj ? zoneObj.name : '1번 구역';
+      const zoneName = zoneObj ? zoneObj.name : (isMezz ? '복층 1번 렉' : '1번 구역');
+
+      const qtyElem = document.getElementById('med-stock-qty');
+      const stockQty = isMezz ? Math.max(0, parseInt(qtyElem ? qtyElem.value : '1', 10) || 0) : 0;
+      const unitElem = document.getElementById('med-stock-unit');
+      const stockUnit = isMezz ? ((unitElem && unitElem.value) || '짝') : '';
+      const expElem = document.getElementById('med-expiry-date');
+      const expiryDate = isMezz ? ((expElem && expElem.value) || '') : '';
 
       const locDetailElem = document.getElementById('med-location-detail');
-      const locationDetail = (locDetailElem && locDetailElem.value.trim()) ? locDetailElem.value.trim() : `${zoneName} (보관위치 사진 참조)`;
+      const locationDetail = (locDetailElem && locDetailElem.value.trim())
+        ? locDetailElem.value.trim()
+        : (isMezz ? `${zoneName} (${stockQty}${stockUnit} 보관)` : `${zoneName} (보관위치 사진 참조)`);
       const posMemoElem = document.getElementById('med-pos-memo');
       const posLocationMemo = posMemoElem ? posMemoElem.value.trim() : '';
       const notesElem = document.getElementById('med-notes');
@@ -982,9 +1256,15 @@ window.MedicineLocationModule = (function () {
           }
 
           target.name = name;
+          target.storageType = storageType;
           target.zoneId = zoneId;
           target.zoneName = zoneName;
           target.locationDetail = locationDetail;
+          if (isMezz) {
+            target.stockQty = stockQty;
+            target.stockUnit = stockUnit;
+            target.expiryDate = expiryDate;
+          }
           target.posLocationMemo = posLocationMemo;
           target.photoUrl = mainPhotoUrl;
           target.photos = uploadedUrls;
@@ -997,9 +1277,13 @@ window.MedicineLocationModule = (function () {
         const newItem = {
           id: 'med_' + nowMs,
           name,
+          storageType,
           zoneId,
           zoneName,
           locationDetail,
+          stockQty: isMezz ? stockQty : 0,
+          stockUnit: isMezz ? stockUnit : '',
+          expiryDate: isMezz ? expiryDate : '',
           posLocationMemo,
           photoUrl: mainPhotoUrl,
           photos: uploadedUrls,
@@ -1099,9 +1383,10 @@ window.MedicineLocationModule = (function () {
     const target = items.find(i => i.id === id);
     if (!target) return;
 
-    const zones = getZones();
+    const isMezz = isMezzanineItem(target);
+    const zones = isMezz ? getMezzanineZones() : getZones();
     const history = (target.history && Array.isArray(target.history)) ? target.history : [];
-    const zone = zones.find(z => z.id === target.zoneId) || { name: target.zoneName || '1번 구역', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' };
+    const zone = zones.find(z => z.id === target.zoneId) || { name: target.zoneName || (isMezz ? '복층 창고' : '1번 구역'), color: isMezz ? '#4f46e5' : '#2563eb', bg: isMezz ? '#eef2ff' : '#eff6ff', border: isMezz ? '#c7d2fe' : '#bfdbfe' };
     const allPhotos = (target.photos && Array.isArray(target.photos) && target.photos.length > 0)
       ? target.photos
       : (target.photoUrl ? [target.photoUrl] : []);
@@ -1194,6 +1479,50 @@ window.MedicineLocationModule = (function () {
     document.getElementById('med-detail-modal').style.display = 'none';
   }
 
+  function setStorageTab(tab) {
+    activeStorageTab = (tab === 'MEZZANINE') ? 'MEZZANINE' : 'FLOOR1';
+    activeCategory = 'ALL';
+    excelPageLimit = 60;
+    render('module-content');
+  }
+
+  function toggleMezzOnlyInStock() {
+    mezzOnlyInStock = !mezzOnlyInStock;
+    render('module-content');
+  }
+
+  function adjustMezzQty(id, delta) {
+    const currUser = window.SheetsSync ? window.SheetsSync.getCurrentUser() : null;
+    const items = getStorageData() || [];
+    const target = items.find(i => String(i.id) === String(id));
+    if (!target) return;
+
+    const prevQty = Math.max(0, Number(target.stockQty !== undefined ? target.stockQty : 1));
+    const nextQty = Math.max(0, prevQty + delta);
+    if (nextQty === prevQty) return;
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const nowStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+    target.stockQty = nextQty;
+    target.updatedBy = (currUser && currUser.name) ? currUser.name : (target.updatedBy || '직원');
+    target.updatedAt = Date.now();
+    target.displayDate = nowStr;
+
+    saveStorageData(items);
+    render('module-content');
+
+    const unit = target.stockUnit || '짝';
+    if (window.App && typeof window.App.showToast === 'function') {
+      window.App.showToast(
+        delta < 0
+          ? `📦 [${target.name}] 복층 창고에서 1${unit} 꺼냄 ➔ 잔여 ${nextQty}${unit}`
+          : `📦 [${target.name}] 복층 창고 1${unit} 입고 ➔ 총 ${nextQty}${unit}`
+      );
+    }
+  }
+
   function handleSearch(val) {
     searchQuery = val;
     excelPageLimit = 60;
@@ -1203,10 +1532,20 @@ window.MedicineLocationModule = (function () {
 
     const gridContainer = document.getElementById('med-card-grid-container');
     if (gridContainer) {
-      const items = getStorageData();
-      const filtered = filterRegisteredItems(items, activeCategory, searchQuery);
-      const excelResult = filterExcelCatalog(items, searchQuery, activeCategory === 'EXCEL_DB');
-      gridContainer.innerHTML = renderCombinedContentHTML(sortItems(filtered), items.length, excelResult);
+      const allItems = getStorageData();
+      const floor1Items = allItems.filter(i => !isMezzanineItem(i));
+      const mezzItems = allItems.filter(i => isMezzanineItem(i));
+      const isMezzTab = activeStorageTab === 'MEZZANINE';
+      const currentTabItems = isMezzTab
+        ? (mezzOnlyInStock ? mezzItems.filter(i => Number(i.stockQty || 0) > 0) : mezzItems)
+        : floor1Items;
+
+      const filtered = filterRegisteredItems(currentTabItems, activeCategory, searchQuery);
+      const crossMezzMatches = (!isMezzTab && searchQuery.trim())
+        ? sortItems(filterRegisteredItems(mezzItems, 'ALL', searchQuery))
+        : [];
+      const excelResult = filterExcelCatalog(currentTabItems, searchQuery, activeCategory === 'EXCEL_DB');
+      gridContainer.innerHTML = renderCombinedContentHTML(sortItems(filtered), currentTabItems.length, excelResult, crossMezzMatches, allItems);
     } else {
       render('module-content');
     }
@@ -1272,6 +1611,7 @@ window.MedicineLocationModule = (function () {
   return {
     render, openCreateModal, openCreateModalWithPreset, openEditModal, setEditMode, closeModal, openDetailModal, closeDetailModal,
     handlePhotoSelect, removeMedPhoto, resetPhoto, handleSubmit, handleSearch, filterCategory, deleteMedicine, openPhoto,
-    addNextNumberZone, handleExcelFileUpload, loadMoreExcelItems, handleModalNameAutocomplete, selectAutocompleteItem, hideAutocomplete
+    addNextNumberZone, addNextMezzanineZone, setStorageTab, toggleMezzOnlyInStock, adjustMezzQty,
+    handleExcelFileUpload, loadMoreExcelItems, handleModalNameAutocomplete, selectAutocompleteItem, hideAutocomplete
   };
 })();
