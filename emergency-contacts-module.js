@@ -328,10 +328,14 @@ window.EmergencyContactsModule = (function () {
 
   /* [카테고리 1] 👥 1. 내부 인력 (약국 패밀리) */
   function renderFamilyTab(employees, isDirector) {
-    const filtered = staffRoleFilter === 'ALL' ? employees : employees.filter(s => s.role === staffRoleFilter);
-    const directorList = filtered.filter(s => s.role === '약국장');
-    const pharmList = filtered.filter(s => s.role === '근무약사' || (s.role || '').includes('약사'));
-    const generalStaffList = filtered.filter(s => !s.role.includes('약사') && s.role !== '약국장');
+    const isPharmRole = (s) => s.role === '약국장' || s.role === '근무약사' || (s.role || '').includes('약사');
+    const filtered = staffRoleFilter === 'ALL'
+      ? employees
+      : (staffRoleFilter === '약사진'
+          ? employees.filter(isPharmRole)
+          : employees.filter(s => !isPharmRole(s)));
+    const pharmList = filtered.filter(isPharmRole);
+    const generalStaffList = filtered.filter(s => !isPharmRole(s));
 
     return `
       <div class="card p-4 mb-4" style="border-radius:20px; border:1.5px solid #e2e8f0; background:#ffffff; box-shadow:0 4px 16px rgba(15,23,42,0.03);">
@@ -347,18 +351,10 @@ window.EmergencyContactsModule = (function () {
 
           <div class="d-flex gap-1 flex-wrap">
             <button type="button" class="btn btn-sm ${staffRoleFilter === 'ALL' ? 'btn-success font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('ALL')" style="border-radius:10px; padding:6px 14px;">전체 (${employees.length}명)</button>
-            <button type="button" class="btn btn-sm ${staffRoleFilter === '약국장' ? 'btn-primary font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('약국장')" style="border-radius:10px; padding:6px 14px;">👨‍⚕️ 대표약국장</button>
-            <button type="button" class="btn btn-sm ${staffRoleFilter === '근무약사' ? 'btn-primary font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('근무약사')" style="border-radius:10px; padding:6px 14px;">👨‍⚕️ 약사진</button>
+            <button type="button" class="btn btn-sm ${staffRoleFilter === '약사진' ? 'btn-primary font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('약사진')" style="border-radius:10px; padding:6px 14px;">👨‍⚕️ 약사진</button>
             <button type="button" class="btn btn-sm ${staffRoleFilter === '일반직원' ? 'btn-success font-bold text-white' : 'btn-outline-secondary'}" onclick="EmergencyContactsModule.setStaffRoleFilter('일반직원')" style="border-radius:10px; padding:6px 14px;">👨‍💼 일반직원</button>
           </div>
         </div>
-
-        ${directorList.length > 0 ? `
-          <div class="sub-category-section mb-5">
-            <h4 style="font-size:15px; font-weight:800; color:#2563eb; margin-bottom:14px;"><i class="fas fa-user-md me-1"></i> 대표약국장 (총괄 및 긴급 대응)</h4>
-            <div class="row g-3">${directorList.map(s => renderStaffCard(s, isDirector)).join('')}</div>
-          </div>
-        ` : ''}
 
         ${pharmList.length > 0 ? `
           <div class="sub-category-section mb-5">
@@ -382,6 +378,7 @@ window.EmergencyContactsModule = (function () {
     const isOwner = s.role === '약국장';
     const isPharm = isOwner || s.role === '근무약사' || (s.role || '').includes('약사');
     const badgeBg = isPharm ? '#2563eb' : '#059669';
+    const displayRole = isOwner ? '약사' : s.role;
     const phone = s.phone || '010-0000-0000';
 
     return `
@@ -394,7 +391,7 @@ window.EmergencyContactsModule = (function () {
               </div>
               <div>
                 <strong style="font-size:17.5px; font-weight:800; color:#0f172a;">${s.name}</strong>
-                <span class="badge ms-1.5" style="background:${badgeBg}; color:#fff; font-size:11.5px; padding:4px 8px; border-radius:8px; font-weight:700;">${s.role}</span>
+                <span class="badge ms-1.5" style="background:${badgeBg}; color:#fff; font-size:11.5px; padding:4px 8px; border-radius:8px; font-weight:700;">${displayRole}</span>
               </div>
             </div>
             
