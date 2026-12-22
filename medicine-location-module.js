@@ -483,6 +483,21 @@ window.MedicineLocationModule = (function () {
               <div id="med-name-autocomplete-box" style="display:none; position:absolute; left:0; right:0; top:72px; background:#ffffff; border:1.5px solid #2563eb; border-radius:12px; max-height:210px; overflow-y:auto; z-index:100; box-shadow:0 10px 25px rgba(15,23,42,0.18);"></div>
             </div>
 
+            <!-- 🏪↔🏗️ 보관 층 선택 (1층 매대 ↔ 복층 창고 이동 가능) -->
+            <div class="mb-3" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px;">
+              <div style="font-size:12px; font-weight:800; color:#334155; margin-bottom:8px; display:flex; align-items:center; gap:5px;">
+                <i class="fas fa-exchange-alt" style="color:#4f46e5;"></i> <span>보관 층 선택 (1층 매대 ↔ 복층 창고 이동 가능)</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button type="button" id="med-storage-floor1-btn" onclick="MedicineLocationModule.setModalStorageType('FLOOR1')" style="padding:9px 10px; border-radius:10px; font-size:12.5px; font-weight:800; border:2px solid #2563eb; background:#eff6ff; color:#1d4ed8; cursor:pointer; text-align:center; transition:all 0.15s;">
+                  🏪 1층 매대 위치<br><span style="font-size:10.5px; font-weight:600; opacity:0.85;">(1~18번·냉장고·창고 등)</span>
+                </button>
+                <button type="button" id="med-storage-mezz-btn" onclick="MedicineLocationModule.setModalStorageType('MEZZANINE')" style="padding:9px 10px; border-radius:10px; font-size:12.5px; font-weight:800; border:1.5px solid #cbd5e1; background:#ffffff; color:#64748b; cursor:pointer; text-align:center; transition:all 0.15s;">
+                  🏗️ 복층 창고 (짝/박스)<br><span style="font-size:10.5px; font-weight:600; opacity:0.85;">(대량사입·박스 재고)</span>
+                </button>
+              </div>
+            </div>
+
             <div class="mb-3">
               <label id="med-zone-label" class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">${isMezzTab ? '복층 창고 구역 선택' : '매대 구역 번호 선택'} <span style="color:#ef4444;">*</span></label>
               <select id="med-zone-id" required style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; outline:none; background:#ffffff; box-sizing:border-box;">
@@ -995,6 +1010,26 @@ window.MedicineLocationModule = (function () {
     const typeEl = document.getElementById('med-storage-type');
     if (typeEl) typeEl.value = isMezz ? 'MEZZANINE' : 'FLOOR1';
 
+    const floor1Btn = document.getElementById('med-storage-floor1-btn');
+    const mezzBtn = document.getElementById('med-storage-mezz-btn');
+    if (floor1Btn && mezzBtn) {
+      if (isMezz) {
+        floor1Btn.style.border = '1.5px solid #cbd5e1';
+        floor1Btn.style.background = '#ffffff';
+        floor1Btn.style.color = '#64748b';
+        mezzBtn.style.border = '2px solid #4f46e5';
+        mezzBtn.style.background = '#eef2ff';
+        mezzBtn.style.color = '#3730a3';
+      } else {
+        floor1Btn.style.border = '2px solid #2563eb';
+        floor1Btn.style.background = '#eff6ff';
+        floor1Btn.style.color = '#1d4ed8';
+        mezzBtn.style.border = '1.5px solid #cbd5e1';
+        mezzBtn.style.background = '#ffffff';
+        mezzBtn.style.color = '#64748b';
+      }
+    }
+
     const zones = isMezz ? getMezzanineZones() : getZones();
     const zoneSelect = document.getElementById('med-zone-id');
     if (zoneSelect) {
@@ -1008,6 +1043,10 @@ window.MedicineLocationModule = (function () {
 
     const zoneLabel = document.getElementById('med-zone-label');
     if (zoneLabel) zoneLabel.innerHTML = `${isMezz ? '복층 창고 구역 선택' : '매대 구역 번호 선택'} <span style="color:#ef4444;">*</span>`;
+  }
+
+  function setModalStorageType(storageType) {
+    configureModalStorageUI(storageType, '');
   }
 
   function openCreateModal() {
@@ -1609,7 +1648,7 @@ window.MedicineLocationModule = (function () {
   }
 
   return {
-    render, openCreateModal, openCreateModalWithPreset, openEditModal, setEditMode, closeModal, openDetailModal, closeDetailModal,
+    render, openCreateModal, openCreateModalWithPreset, openEditModal, setEditMode, setModalStorageType, closeModal, openDetailModal, closeDetailModal,
     handlePhotoSelect, removeMedPhoto, resetPhoto, handleSubmit, handleSearch, filterCategory, deleteMedicine, openPhoto,
     addNextNumberZone, addNextMezzanineZone, setStorageTab, toggleMezzOnlyInStock, adjustMezzQty,
     handleExcelFileUpload, loadMoreExcelItems, handleModalNameAutocomplete, selectAutocompleteItem, hideAutocomplete
