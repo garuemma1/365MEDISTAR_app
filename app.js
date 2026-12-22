@@ -1002,12 +1002,16 @@ window.App = (function () {
       `;
     }
 
-    // 🌴 연차대장 & 달력은 약국장 및 일반직원 전용 (근무약사·예비인력 메뉴에서 제외)
+    // 🌴 연차대장 & 달력은 약국장 및 일반직원(월급제 정직원) 전용 (근무약사·예비인력·시급제·일용직 제외)
     const isExcludedFromAnnualLeave = !isDirector && (
       String(currUser.role || '').includes('약사') ||
       String(currUser.role || '').includes('예비') ||
+      String(currUser.role || '').includes('일용') ||
       String(currUser.position || '').includes('약사') ||
-      currUser.payType === 'HOURLY'
+      String(currUser.position || '').includes('일용') ||
+      String(currUser.memo || '').includes('일용직') ||
+      currUser.payType === 'HOURLY' ||
+      currUser.name === '김배영'
     );
 
     if (isDirector || (!isExcludedFromAnnualLeave && allowed.includes('annual-leave-module'))) {
@@ -1950,7 +1954,8 @@ window.App = (function () {
         if (!e) return false;
         const role = String(e.role || '').trim();
         const pos = String(e.position || '').trim();
-        if (role.includes('약국장') || role.includes('약사') || role.includes('예비') || pos.includes('약사') || e.payType === 'HOURLY' || e.payType === 'DIRECTOR' || e.name === '문성도') return false;
+        const memo = String(e.memo || '').trim();
+        if (role.includes('약국장') || role.includes('약사') || role.includes('예비') || role.includes('일용') || pos.includes('약사') || pos.includes('일용') || memo.includes('일용직') || e.payType === 'HOURLY' || e.payType === 'DIRECTOR' || e.name === '문성도' || e.name === '김배영') return false;
         return role === '일반직원';
       }).forEach(e => {
         const calc = window.LaborCalculator.calculateStatutoryLeave(e.joinDate);

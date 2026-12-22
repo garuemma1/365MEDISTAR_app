@@ -198,6 +198,19 @@ window.LaborCalculator = (function () {
     const today = new Date();
     const joinDate = new Date(joinDateStr);
 
+    // 입사 예정일(미래 날짜)은 음수(-1일) 대신 0일(입사 예정)으로 정상 표기
+    if (joinDate > today) {
+      return {
+        totalGranted: 0,
+        years: 0,
+        months: 0,
+        totalMonths: 0,
+        desc: '입사 예정 (입사 후 1개월 개근 시 1일 발생)',
+        description: '입사 예정 (입사 후 1개월 개근 시 1일 발생)',
+        tenureText: '입사 예정'
+      };
+    }
+
     let years = today.getFullYear() - joinDate.getFullYear();
     let months = today.getMonth() - joinDate.getMonth();
 

@@ -28,14 +28,19 @@ window.AnnualLeaveModule = (function () {
       if (!e) return false;
       const role = String(e.role || '').trim();
       const pos = String(e.position || '').trim();
+      const memo = String(e.memo || '').trim();
       if (
         role.includes('약국장') ||
         role.includes('약사') ||
         role.includes('예비') ||
+        role.includes('일용') ||
         pos.includes('약사') ||
+        pos.includes('일용') ||
+        memo.includes('일용직') ||
         e.payType === 'HOURLY' ||
         e.payType === 'DIRECTOR' ||
-        e.name === '문성도'
+        e.name === '문성도' ||
+        e.name === '김배영'
       ) {
         return false;
       }
