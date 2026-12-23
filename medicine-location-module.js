@@ -193,6 +193,7 @@ window.MedicineLocationModule = (function () {
 
       // 🔄 기존 1층 '창고(ZONE_STORAGE)' 등록 품목은 모두 복층 창고(짝/박스) 탭으로 자동 이관
       let changed = false;
+      const migrateNow = Date.now();
       list.forEach(item => {
         if (item && (item.zoneId === 'ZONE_STORAGE' || (!item.storageType && String(item.zoneName || '').includes('창고')))) {
           item.storageType = 'MEZZANINE';
@@ -200,6 +201,7 @@ window.MedicineLocationModule = (function () {
           item.zoneName = '복층 1번 렉';
           if (item.stockQty === undefined || item.stockQty === null || item.stockQty === 0) item.stockQty = 1;
           if (!item.stockUnit) item.stockUnit = '박스';
+          item.updatedAt = migrateNow;
           changed = true;
         }
       });
