@@ -14,6 +14,7 @@ window.ScheduleModule = (function () {
   let showSubmittedDetails = true; // 약국장 전용 전 직원 신청 스케줄 상세 내역 접고 펴기 토글 상태
   let activeInlinePanel = null; // null | 'director-tax-pdf' | empId | 'my-paystub' (팝업창 차단 원천 해결용 인라인 작업 패널 상태)
   let isPayrollUnlocked = true;
+  let activeViewMode = 'schedule'; // 'schedule' (월간 근무표) | 'payroll' (약국장 전용 급여 정산 & 세무사)
 
   function toggleSubmittedDetails() {
     showSubmittedDetails = !showSubmittedDetails;
@@ -63,15 +64,21 @@ window.ScheduleModule = (function () {
     return `(${cleanStart}-${cleanEnd})`;
   }
 
-  function render(containerId) {
+  function render(containerId, viewMode) {
     const container = document.getElementById(containerId || 'module-content');
     if (!container) return;
 
+    if (viewMode === 'schedule' || viewMode === 'payroll') {
+      activeViewMode = viewMode;
+    }
+
     const currUser = window.SheetsSync.getCurrentUser();
-    if (currUser && currUser.role === '약국장') {
+    const isDirector = !!(currUser && currUser.role === '약국장');
+    if (isDirector) {
       isPayrollUnlocked = true;
     } else {
       isPayrollUnlocked = false;
+      activeViewMode = 'schedule';
       if (activeInlinePanel && activeInlinePanel !== 'my-paystub' && (!currUser || activeInlinePanel !== currUser.id)) {
         activeInlinePanel = null;
       }
@@ -83,14 +90,99 @@ window.ScheduleModule = (function () {
     const monthKey = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
     const statusObj = ((data.scheduleStatus || {})[monthKey]) || {};
 
+    // 🔒 약국장 전용 [💵 급여 정산 & 세무사] 독립 탭 화면
+    if (activeViewMode === 'payroll') {
+      if (!isDirector) {
+        container.innerHTML = `
+          <div class="card-section p-5 text-center" style="border-radius:18px; border:1.5px solid #fecaca; background:#fef2f2;">
+            <i class="fas fa-lock text-danger mb-2" style="font-size:32px;"></i>
+            <h3 style="font-weight:800; color:#991b1b;">약국장 전용 메뉴입니다</h3>
+            <p class="text-muted mb-0">급여 정산 및 세무사 집계표는 대표 약국장 계정으로만 열람할 수 있습니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <!-- 상단 헤더 -->
+        <div class="schedule-top-bar mb-4">
+          <div class="st-left">
+            <h2>💵 급여 정산 &amp; 세무사 센터</h2>
+            <span class="badge bg-danger text-white ml-2" style="padding:5px 10px; border-radius:8px; font-size:11.5px;">
+              <i class="fas fa-lock me-1"></i> 약국장 전용 보안 탭
+            </span>
+          </div>
+          <div class="st-right flex-wrap-gap">
+            <button type="button" class="btn btn-outline btn-sm font-bold" onclick="App.switchModule('schedule', true)" style="border-radius:10px; padding:7px 14px;">
+              <i class="fas fa-calendar-alt text-success me-1"></i> 📅 월간 근무 스케줄 보기
+            </button>
+          </div>
+        </div>
+
+        <!-- 월 서브 컨트롤러 네비게이션 바 (월간 근무 스케줄과 기준 월 자동 공유) -->
+        <div class="schedule-nav-bar mb-4">
+          <div class="snav-left">
+            <button type="button" class="btn btn-icon" onclick="ScheduleModule.changeMonth(-1)"><i class="fas fa-chevron-left"></i></button>
+            <strong class="snav-month-title">${currentYear}년 ${currentMonth}월</strong>
+            <button type="button" class="btn btn-icon" onclick="ScheduleModule.changeMonth(1)"><i class="fas fa-chevron-right"></i></button>
+            <button type="button" class="btn btn-outline btn-sm ml-2" onclick="ScheduleModule.goToday()">오늘</button>
+          </div>
+          <div class="snav-right">
+            <span class="text-muted" style="font-size:12.5px; font-weight:600;">
+              <i class="fas fa-sync-alt text-primary me-1"></i> 월간 근무 스케줄 확정 시수가 실시간 자동 반영됩니다.
+            </span>
+          </div>
+        </div>
+
+        <!-- 📦 약국장 전용 세무사 제출용 집계표 & 세후 통합명세서 교부 센터 -->
+        <div class="tax-control-card mb-4" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:18px; padding:22px; box-shadow:0 4px 18px rgba(15,23,42,0.05);">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:42px; height:42px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#2563eb; display:flex; justify-content:center; align-items:center; font-size:19px; flex-shrink:0;">
+                <i class="fas fa-file-invoice-dollar"></i>
+              </div>
+              <div>
+                <h3 style="font-size:16.5px; font-weight:800; color:#0f172a; margin:0;">
+                  💼 세무사 제출용 ${currentMonth}월 총근무시수 집계표 &amp; 세후 명세서 교부 센터
+                </h3>
+                <p style="font-size:12.5px; color:#64748b; margin:3px 0 0 0;">세무사에 제출할 급여 집계표를 다운로드하거나, 세무사 검토 후 전달받은 세후 명세서를 업로드하여 교부합니다.</p>
+              </div>
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap ms-auto">
+              <button type="button" class="btn btn-sm text-white font-bold" onclick="ScheduleModule.exportTaxAccountantReport()" style="background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border:none; box-shadow:0 4px 12px rgba(2,132,199,0.25); font-size:13.5px; padding:10px 20px; border-radius:10px;">
+                <i class="fas fa-file-export me-1"></i> 📤 세무사 제출용 ${currentMonth}월 총근무시수 &amp; 세전급여 집계표
+              </button>
+              <button type="button" class="btn btn-sm text-white font-bold" onclick="ScheduleModule.openDirectorTaxPaystubModal()" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); border:none; box-shadow:0 4px 12px rgba(37,99,235,0.25); font-size:13.5px; padding:10px 20px; border-radius:10px;">
+                <i class="fas fa-file-invoice me-1"></i> 📁 세후 세무사통합명세서 등록 및 교부
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 💡 인라인 작업 카드 패널 (세무사 PDF 일괄 검수 / 개별 명세서 등록) -->
+        ${renderInlineWorkPanel(currUser, employees)}
+
+        <!-- 💰 근무약사 & 일반직원 월간 급여 정산표 -->
+        ${renderSettlementDashboard(employees, scheduleRecords)}
+      `;
+      return;
+    }
+
     const html = `
       <!-- 상단 헤더 및 필터 스위치 -->
       <div class="schedule-top-bar mb-4">
         <div class="st-left">
           <h2>월간 근무표</h2>
-          <span class="text-muted text-sm ml-2">
-            <i class="fas fa-lock text-warning"></i> 월 급여 정산표: 약국장 보안 보호
-          </span>
+          ${isDirector ? `
+            <button type="button" class="btn btn-xs font-bold ml-2" onclick="App.switchModule('payroll', true)" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:8px; padding:4px 10px; font-size:12px;">
+              <i class="fas fa-file-invoice-dollar me-1"></i> 💵 급여 정산·세무사 탭 이동
+            </button>
+          ` : `
+            <span class="text-muted text-sm ml-2">
+              <i class="fas fa-lock text-warning"></i> 월 급여 정산표: 약국장 보안 보호
+            </span>
+          `}
         </div>
 
         <div class="st-right flex-wrap-gap">
@@ -368,42 +460,13 @@ window.ScheduleModule = (function () {
         </div>
       ` : ''}
       <!-- 📋 약국장: 전 직원 신청 상세 내역 / 일반 직원: 본인 신청 상세 내역 (날짜·요일·신청시간·실근무시수) -->
-      ${(currUser && currUser.role === '약국장') 
-        ? renderDirectorSubmittedDetailsCard(currentYear, currentMonth, employees, scheduleRecords) 
+      ${isDirector
+        ? renderDirectorSubmittedDetailsCard(currentYear, currentMonth, employees, scheduleRecords)
         : renderStaffPersonalSubmittedDetailsCard(currentYear, currentMonth, currUser, scheduleRecords)}
 
-      <!-- 📦 2번 통합 박스: 약국장 전용 세무사 제출용 집계표 & 세후 통합명세서 교부 센터 -->
-      ${(currUser && currUser.role === '약국장') ? `
-        <div class="tax-control-card mb-4" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:18px; padding:22px; box-shadow:0 4px 18px rgba(15,23,42,0.05);">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div class="d-flex align-items-center gap-3">
-              <div style="width:42px; height:42px; border-radius:12px; background:#eff6ff; border:1px solid #bfdbfe; color:#2563eb; display:flex; justify-content:center; align-items:center; font-size:19px; flex-shrink:0;">
-                <i class="fas fa-file-invoice-dollar"></i>
-              </div>
-              <div>
-                <h3 style="font-size:16.5px; font-weight:800; color:#0f172a; margin:0;">
-                  💼 세무사 제출용 ${currentMonth}월 총근무시수 집계표 & 세후 명세서 교부 센터
-                </h3>
-                <p style="font-size:12.5px; color:#64748b; margin:3px 0 0 0;">세무사에 제출할 급여 집계표를 다운로드하거나, 세무사 검토 후 전달받은 세후 명세서를 업로드하여 교부합니다.</p>
-              </div>
-            </div>
-
-            <div class="d-flex gap-2 flex-wrap ms-auto">
-              <button type="button" class="btn btn-sm text-white font-bold" onclick="ScheduleModule.exportTaxAccountantReport()" style="background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border:none; box-shadow:0 4px 12px rgba(2,132,199,0.25); font-size:13.5px; padding:10px 20px; border-radius:10px;">
-                <i class="fas fa-file-export me-1"></i> 📤 세무사 제출용 ${currentMonth}월 총근무시수 & 세전급여 집계표
-              </button>
-              <button type="button" class="btn btn-sm text-white font-bold" onclick="ScheduleModule.openDirectorTaxPaystubModal()" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); border:none; box-shadow:0 4px 12px rgba(37,99,235,0.25); font-size:13.5px; padding:10px 20px; border-radius:10px;">
-                <i class="fas fa-file-invoice me-1"></i> 📁 세후 세무사통합명세서 등록 및 교부
-              </button>
-            </div>
-          </div>
-        </div>
-      ` : ''}
-
-      <!-- 💡 팝업창 차단 원천 해결: 인라인 작업 카드 패널 (화면에 직접 바로 펼쳐지는 인라인 작업창) -->
-      ${renderInlineWorkPanel(currUser, employees)}
-<!-- 💰 [순서 변경 1] 급여 정산표 영역: 스크롤 최소화를 위해 달력 위로 배치 (고급형 UI) -->
-      ${(currUser && currUser.role === '약국장') ? renderSettlementDashboard(employees, scheduleRecords) : renderStaffPersonalPaystubSection(currUser)}
+      <!-- 💡 일반 직원·근무약사 본인 급여명세서 영역 (약국장 급여 정산·세무사 센터는 약국장 전용 '급여 정산 & 세무사' 탭으로 독립 분리) -->
+      ${!isDirector ? renderInlineWorkPanel(currUser, employees) : ''}
+      ${!isDirector ? renderStaffPersonalPaystubSection(currUser) : ''}
 
       <!-- 🛡️ [실수 방지 2중 안전망] 직원 근무스케줄 최종 제출 확인 팝업 모달 -->
       <div class="modal-overlay" id="schedule-submit-confirm-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:999999; justify-content:center; align-items:center; backdrop-filter:blur(3px);">
@@ -4644,8 +4707,13 @@ window.ScheduleModule = (function () {
   window.jumpToArchivedMonth = jumpToArchivedMonth;
   window.printSignatureDocument = printSignatureDocument;
 
+  function renderPayroll(containerId) {
+    render(containerId || 'module-content', 'payroll');
+  }
+
   const exportedModule = {
     render,
+    renderPayroll,
     setRoleFilter,
     setShowOffStaff,
     toggleSettlement,

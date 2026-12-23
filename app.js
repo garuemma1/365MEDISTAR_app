@@ -25,6 +25,7 @@ window.App = (function () {
     'emergency-contacts': '☎️ 약국 운영 지원 연락망 센터',
     'approval': '🔐 약국장 결재 & 인사승인 센터 (약국장 전용)',
     'staff-directory': '👤 약국 직원 명부 (약국장 전용)',
+    'payroll': '💵 급여 정산 & 세무사 센터 (약국장 전용)',
     'ssg-settlement': '💊 365메디스타약국 스마트장부 (약국장 전용)',
     'building-rental': '🏢 건물 임대업 대시보드 (약국장 전용)'
   };
@@ -47,6 +48,7 @@ window.App = (function () {
     'emergency-contacts': 'fa-phone-alt',
     'approval': 'fa-user-check',
     'staff-directory': 'fa-address-book',
+    'payroll': 'fa-file-invoice-dollar',
     'ssg-settlement': 'fa-coins',
     'building-rental': 'fa-building'
   };
@@ -1081,6 +1083,12 @@ window.App = (function () {
           </div>
           <span>직원 명부</span>
         </button>
+        <button class="menu-item ${activeModule === 'payroll' ? 'active' : ''}" data-module="payroll" onclick="App.switchModule('payroll', true)">
+          <div class="menu-icon-wrapper">
+            <i class="fas fa-file-invoice-dollar text-warning"></i>
+          </div>
+          <span>급여 정산 &amp; 세무사</span>
+        </button>
         <button class="menu-item ${activeModule === 'ssg-settlement' ? 'active' : ''}" data-module="ssg-settlement" onclick="App.switchModule('ssg-settlement', true)">
           <div class="menu-icon-wrapper">
             <i class="fas fa-coins text-warning"></i>
@@ -1456,7 +1464,12 @@ window.App = (function () {
         if (window.ExpiryReturnsModule) window.ExpiryReturnsModule.render('module-content');
         break;
       case 'schedule':
-        if (window.ScheduleModule) window.ScheduleModule.render('module-content');
+        if (window.ScheduleModule) window.ScheduleModule.render('module-content', 'schedule');
+        break;
+      case 'payroll':
+        if (window.ScheduleModule && typeof window.ScheduleModule.renderPayroll === 'function') {
+          window.ScheduleModule.renderPayroll('module-content');
+        }
         break;
       case 'annual-leave':
         if (window.AnnualLeaveModule) window.AnnualLeaveModule.render('module-content');
@@ -1697,7 +1710,7 @@ window.App = (function () {
     const curr = window.SheetsSync.getCurrentUser();
     const isDirector = curr && (curr.role === '약국장' || curr.id === 'emp_1');
 
-    if (['approval', 'staff-directory', 'ssg-settlement', 'building-rental'].includes(moduleName) && !isDirector) {
+    if (['approval', 'staff-directory', 'payroll', 'ssg-settlement', 'building-rental'].includes(moduleName) && !isDirector) {
       alert('🔒 보안 안내: 선택하신 메뉴는 약국장 전용 관리 영역입니다.');
       return;
     }
