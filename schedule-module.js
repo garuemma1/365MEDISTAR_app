@@ -313,7 +313,7 @@ window.ScheduleModule = (function () {
             // ==========================================
             // 👑 1-2. 약국장 접속 시 화면 (Master Board + 전 직원 전자서명 보관함)
             // ==========================================
-            const targetEmployees = employees.filter(e => e.role !== '약국장' && e.name !== '이정은' && e.name !== '주찬양');
+            const targetEmployees = employees.filter(e => e.role !== '약국장' && e.role !== '예비인력' && e.role !== '일용직' && e.name !== '이정은' && e.name !== '주찬양');
             const submittedList = targetEmployees.filter(e => statusObj[e.id] === 'SUBMITTED' || statusObj[e.id] === 'APPROVED');
             const unsubmittedList = targetEmployees.filter(e => statusObj[e.id] !== 'SUBMITTED' && statusObj[e.id] !== 'APPROVED');
 
