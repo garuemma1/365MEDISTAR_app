@@ -2338,9 +2338,12 @@ window.ScheduleModule = (function () {
   function isElectronicSignatureTarget(emp) {
     if (!emp) return false;
     const role = String(emp.role || '').trim();
+    const pos = String(emp.position || '').trim();
+    const memo = String(emp.memo || '').trim();
     if (role === '약국장' || emp.id === 'emp_1' || emp.name === '문성도') return false;
     if (role === '예비인력' || emp.name === '이정은' || emp.name === '주찬양') return false;
-    return true; // 근무약사 + 일반직원 전원 영구보관 대상
+    if (emp.name === '김배영' || role.includes('일용') || pos.includes('일용') || memo.includes('일용직') || memo.includes('주15시간 미만')) return false;
+    return true; // 근무약사 + 일반직원(주15시간 이상) 영구보관 대상
   }
 
   function getElectronicSignatureTargets(employees) {
