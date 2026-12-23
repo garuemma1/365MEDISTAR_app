@@ -1227,12 +1227,13 @@ window.ScheduleModule = (function () {
     const pharmacists = employees.filter(e => (e.role === '근무약사' || (e.role.includes('약사') && e.role !== '약국장')) && e.role !== '예비인력' && e.name !== '이정은' && e.name !== '주찬양');
     const staffMembers = employees.filter(e => {
       if (!e || !e.name) return false;
-      if (e.role.includes('약사') || e.role === '약국장') return false;
+      if (e.role.includes('약사') || e.role === '약국장' || e.role === '일용직') return false;
       if (e.name.includes('테스트')) return false;
       // 예비인력 중 '간영자' / '간명자' / '이정은' 님은 일반직원 급여 정산표에 등재하여 세후등록 지원!
       if (e.name.includes('간영자') || e.name.includes('간명자') || e.name.includes('이정은')) return true;
       return e.role !== '예비인력';
     });
+    const dailyWorkers = employees.filter(e => e && e.name && !e.name.includes('테스트') && e.role === '일용직');
 
     const monthKey = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
     let allSchedules = scheduleRecords || [];
@@ -1529,6 +1530,90 @@ window.ScheduleModule = (function () {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <!-- 3. 🧾 일용직 급여명세서 등록 & 1:1 이메일 발송 -->
+      <div class="card-section mb-6">
+        <div class="section-title-bar">
+          <div>
+            <h3><i class="fas fa-receipt text-amber-600" style="color:#d97706;"></i> 일용직 급여명세서 교부 &amp; 이메일 발송 (${currentYear}년 ${currentMonth}월)</h3>
+            <span class="text-muted">🧾 일용급여명세서 PDF 첨부 후 [명세서 등록·발송] 클릭 시 본인 이메일로 1:1 즉시 발송 (세무사 통합 PDF 자동 매칭도 지원)</span>
+          </div>
+        </div>
+        ${dailyWorkers.length === 0 ? `
+          <div style="background:#fffbeb; border:1.5px dashed #fcd34d; border-radius:14px; padding:18px 20px; color:#92400e; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <span><i class="fas fa-info-circle me-1"></i> 현재 등록된 일용직이 없습니다. <strong>[직원 명부]</strong>에서 구분을 <strong>[🧾 일용직]</strong>으로 등록하시면 이곳에서 일용급여명세서 이메일 발송이 가능합니다.</span>
+            <button type="button" class="btn btn-sm font-bold" onclick="App.switchModule('staff-directory', true)" style="background:#d97706; color:#fff; border:none; border-radius:8px; padding:6px 14px; font-size:12.5px;">
+              <i class="fas fa-user-plus me-1"></i> 직원 명부에서 일용직 등록
+            </button>
+          </div>
+        ` : `
+          <div class="table-responsive" style="overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:14px; border:1px solid #fde68a; width:100%; background:#fff; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+            <table class="data-table align-middle" style="width:100%; font-size:13px;">
+              <thead>
+                <tr style="background:#fffbeb; border-bottom:2px solid #fcd34d;">
+                  <th style="width:110px; text-align:center; padding:10px 8px; white-space:nowrap;">성명</th>
+                  <th style="width:120px; text-align:center; padding:10px 8px; white-space:nowrap;">담당/직책</th>
+                  <th style="width:180px; text-align:left; padding:10px 10px; white-space:nowrap;">이메일 (발송 대상)</th>
+                  <th style="width:155px; text-align:right; padding:10px 12px; white-space:nowrap;">등록/산출 급여</th>
+                  <th style="width:140px; text-align:center; padding:10px 8px; white-space:nowrap;">명세서 등록·메일발송</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dailyWorkers.map(d => {
+                  const ps = monthPaystubs[d.id];
+                  const isPublished = ps && ps.published;
+                  const empShifts = allSchedules.filter(r => r.empId === d.id && r.date && r.date.startsWith(monthKey));
+                  const rateObj = pRatesMap[d.id] || {};
+                  const wkRate = Number(d.weekdayRate) || Number(rateObj.weekdayRate) || Number(d.hourlyRate) || 13000;
+                  const holRate = Number(d.holidayRate) || Number(rateObj.holidayRate) || wkRate;
+                  const brk = Number(rateObj.breakHours) || 1.0;
+                  const calc = window.LaborCalculator.calculatePharmacistPayroll(empShifts, wkRate, holRate, brk);
+                  const displayAmt = isPublished && ps.netSalary !== undefined ? Number(ps.netSalary) : calc.totalPayroll;
+
+                  return `
+                    <tr>
+                      <td style="text-align:center; padding:10px 8px;">
+                        <strong>${d.name}</strong>
+                        <div style="font-size:9.5px; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:2px 5px; border-radius:4px; margin-top:3px; font-weight:700; display:inline-block;">🧾 일용직</div>
+                      </td>
+                      <td style="text-align:center; padding:10px 8px;">
+                        <span class="badge" style="background:#fef3c7; color:#92400e; padding:4px 8px; font-size:12px;">${d.position || '일용근로'}</span>
+                      </td>
+                      <td style="text-align:left; padding:10px 10px; font-size:12.5px; color:#334155;">
+                        ${d.email ? `<i class="fas fa-envelope text-primary me-1"></i>${d.email}` : '<span class="text-danger font-bold">⚠️ 이메일 미등록</span>'}
+                      </td>
+                      <td style="text-align:right; padding:10px 12px; white-space:nowrap;">
+                        ${isPublished ? `
+                          <div>
+                            <strong class="text-primary" style="font-size:14.5px; font-family:'Outfit', sans-serif;">${displayAmt.toLocaleString()}</strong>
+                            <span style="font-size:12px; color:#2563eb; font-weight:600; margin-left:1px;">원 (실지급)</span>
+                          </div>
+                          <div style="font-size:11px; background:#d1fae5; color:#047857; border:1px solid #6ee7b7; padding:2px 6px; border-radius:6px; margin-top:3px; font-weight:700; display:inline-block;">
+                            <i class="fas fa-check-double me-1"></i> 메일교부완료
+                          </div>
+                        ` : (calc.totalPayroll > 0 ? `
+                          <div>
+                            <strong style="color:#c2410c; font-size:14px; font-family:'Outfit', sans-serif;">${calc.totalPayroll.toLocaleString()}</strong>
+                            <span style="font-size:12px; color:#c2410c; font-weight:600; margin-left:1px;">원</span>
+                          </div>
+                          <div style="font-size:10.5px; color:#64748b; margin-top:2px;">총 ${calc.totalNetHours}h</div>
+                        ` : `
+                          <span style="font-size:12px; color:#94a3b8; font-weight:600;">명세서 등록 시 입력</span>
+                        `)}
+                      </td>
+                      <td style="text-align:center; padding:10px 8px;">
+                        <button type="button" class="btn btn-xs font-bold" onclick="window.openUploadPaystubModal ? window.openUploadPaystubModal('${d.id}') : (window.ScheduleModule && window.ScheduleModule.openUploadPaystubModal('${d.id}'))" style="font-size:12px; padding:6px 12px; border-radius:8px; ${isPublished ? 'background:#10b981; color:#fff; border:none; box-shadow:0 2px 5px rgba(16,185,129,0.3);' : 'background:#d97706; color:#fff; border:none; box-shadow:0 3px 8px rgba(217,119,6,0.35);'}">
+                          <i class="fas ${isPublished ? 'fa-check-circle' : 'fa-paper-plane'}"></i> ${isPublished ? '교부완료' : '명세서·메일발송'}
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
       </div>
     `;
 
@@ -3753,7 +3838,7 @@ window.ScheduleModule = (function () {
 
     const isPharmacist = emp.role && emp.role.includes('약사');
     const isKanEmp = emp.name.includes('간영자') || emp.name.includes('간명자');
-    const isHourlyWorker = isPharmacist || (emp.payType === 'HOURLY' && !isKanEmp);
+    const isHourlyWorker = isPharmacist || emp.role === '일용직' || (emp.payType === 'HOURLY' && !isKanEmp);
     let pretaxTotal = 0;
 
     if (isHourlyWorker) {

@@ -1529,7 +1529,7 @@ window.App = (function () {
     if (titleEl) titleEl.innerText = '🔒 365메디스타약국 커넥트';
 
     const emps = window.SheetsSync.getEmployees() || [];
-    const activeEmps = emps.filter(e => !e.isCandidate && e.role !== '예비인력' && !e.name.includes('이정은') && !e.name.includes('간영자') && !e.name.includes('테스트'));
+    const activeEmps = emps.filter(e => !e.isCandidate && e.role !== '예비인력' && e.role !== '일용직' && !e.name.includes('이정은') && !e.name.includes('간영자') && !e.name.includes('테스트'));
     
     // 2대 정예 그룹: 조제 케어팀 (약사 5인: 문성도 포함) / 헬스케어 파트너 (지원팀 4인)
     const careTeam = activeEmps.filter(e => e.role === '약국장' || e.role === '근무약사' || (e.role || '').includes('약사'));

@@ -33,6 +33,7 @@ window.StaffDirectoryModule = (function () {
     const directorCount = employees.filter(e => e.role === '약국장').length;
     const pharmacistCount = employees.filter(e => e.role === '근무약사' || (e.role || '').includes('약사')).length;
     const staffCount = employees.filter(e => e.role === '일반직원').length;
+    const dailyWorkerCount = employees.filter(e => e.role === '일용직').length;
     const reserveCount = employees.filter(e => e.role === '예비인력').length;
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -72,6 +73,7 @@ window.StaffDirectoryModule = (function () {
                 <select id="new-emp-role-inline" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.onNewEmpRoleChange('inline', this.value)">
                   <option value="근무약사">💊 근무약사</option>
                   <option value="일반직원" selected>💻 일반직원</option>
+                  <option value="일용직">🧾 일용직</option>
                   <option value="예비인력">⏳ 예비인력</option>
                 </select>
               </div>
@@ -218,6 +220,9 @@ window.StaffDirectoryModule = (function () {
                 <button type="button" class="btn btn-sm ${activeRoleFilter === '일반직원' ? 'btn-success' : 'btn-outline-secondary'}" onclick="StaffDirectoryModule.setRoleFilter('일반직원')" style="font-size:13px; padding:6px 16px; font-weight:700;">
                   💻 일반직원 (${staffCount})
                 </button>
+                <button type="button" class="btn btn-sm ${activeRoleFilter === '일용직' ? 'btn-warning text-dark font-bold' : 'btn-outline-secondary'}" onclick="StaffDirectoryModule.setRoleFilter('일용직')" style="font-size:13px; padding:6px 16px; font-weight:700;" title="일용직 필터 (급여명세서 이메일 발송 대상)">
+                  🧾 일용직 (${dailyWorkerCount})
+                </button>
                 <button type="button" class="btn btn-sm ${activeRoleFilter === '예비인력' ? 'btn-secondary text-white font-bold' : 'btn-outline-secondary'}" onclick="StaffDirectoryModule.setRoleFilter('예비인력')" style="border-radius:0 20px 20px 0; font-size:13px; padding:6px 16px;" title="예비인력 필터">
                   ⏳ 예비인력 (${reserveCount})
                 </button>
@@ -269,6 +274,7 @@ window.StaffDirectoryModule = (function () {
         if (activeRoleFilter === '약국장' && emp.role !== '약국장') return false;
         if (activeRoleFilter === '근무약사' && (emp.role !== '근무약사' && !emp.role.includes('약사'))) return false;
         if (activeRoleFilter === '일반직원' && emp.role !== '일반직원') return false;
+        if (activeRoleFilter === '일용직' && emp.role !== '일용직') return false;
         if (activeRoleFilter === '예비인력' && emp.role !== '예비인력') return false;
       }
       // 검색어 필터
@@ -289,10 +295,11 @@ window.StaffDirectoryModule = (function () {
     return filtered.map(emp => {
       const isDirector = emp.role === '약국장';
       const isPharmacist = emp.role.includes('약사');
+      const isDailyWorker = emp.role === '일용직';
       const isHourly = !isDirector && (emp.payType === 'HOURLY' || (isPharmacist && emp.payType !== 'MONTHLY'));
-      const avatarBg = isDirector ? '#fee2e2' : (isPharmacist ? '#dbeafe' : '#dcfce7');
-      const avatarColor = isDirector ? '#dc2626' : (isPharmacist ? '#2563eb' : '#16a34a');
-      const roleBadgeClass = isDirector ? 'bg-danger' : (isPharmacist ? 'bg-primary' : 'bg-success');
+      const avatarBg = isDirector ? '#fee2e2' : (isPharmacist ? '#dbeafe' : (isDailyWorker ? '#fef3c7' : '#dcfce7'));
+      const avatarColor = isDirector ? '#dc2626' : (isPharmacist ? '#2563eb' : (isDailyWorker ? '#d97706' : '#16a34a'));
+      const roleBadgeClass = isDirector ? 'bg-danger' : (isPharmacist ? 'bg-primary' : (isDailyWorker ? 'bg-warning text-dark' : 'bg-success'));
       const payBadge = isDirector ? '👑 총괄약국장' : (isHourly ? '⏱️ 시급제' : '💼 주40h 월급제');
       const defaultWkRate = isPharmacist ? 35000 : 13000;
       const defaultHolRate = isPharmacist ? 40000 : 15000;
@@ -327,7 +334,8 @@ window.StaffDirectoryModule = (function () {
                   <label class="form-label mb-1 font-bold" style="color:#334155;">구분 / 직무</label>
                   <select id="edit-role-${emp.id}" class="form-select form-select-sm font-bold">
                     <option value="근무약사" ${isPharmacist ? 'selected' : ''}>💊 근무약사</option>
-                    <option value="일반직원" ${!isPharmacist && !isDirector && emp.role !== '예비인력' ? 'selected' : ''}>💻 일반직원</option>
+                    <option value="일반직원" ${!isPharmacist && !isDirector && emp.role !== '예비인력' && emp.role !== '일용직' ? 'selected' : ''}>💻 일반직원</option>
+                    <option value="일용직" ${emp.role === '일용직' ? 'selected' : ''}>🧾 일용직</option>
                     <option value="예비인력" ${emp.role === '예비인력' ? 'selected' : ''}>⏳ 예비인력</option>
                     ${isDirector ? `<option value="약국장" selected>👑 약국장</option>` : ''}
                   </select>
@@ -1020,6 +1028,7 @@ window.StaffDirectoryModule = (function () {
               <select id="new-emp-role" class="form-select" required style="border-radius:10px; padding:10px;" onchange="StaffDirectoryModule.onNewEmpRoleChange('modal', this.value)">
                 <option value="근무약사">💊 근무약사</option>
                 <option value="일반직원" selected>💻 일반직원</option>
+                <option value="일용직">🧾 일용직</option>
                 <option value="예비인력">⏳ 예비인력</option>
               </select>
             </div>
@@ -1224,6 +1233,10 @@ window.StaffDirectoryModule = (function () {
       payTypeEl.value = 'HOURLY';
       if (wkInput && (wkInput.value === '13000' || !wkInput.value)) wkInput.value = '35000';
       if (holInput && (holInput.value === '15000' || !holInput.value)) holInput.value = '40000';
+    } else if (roleVal === '일용직') {
+      payTypeEl.value = 'HOURLY';
+      if (wkInput && wkInput.value === '35000') wkInput.value = '13000';
+      if (holInput && holInput.value === '40000') holInput.value = '15000';
     } else {
       payTypeEl.value = 'MONTHLY';
       if (wkInput && wkInput.value === '35000') wkInput.value = '13000';
