@@ -35,7 +35,7 @@ window.MedicineLocationModule = (function () {
     return result;
   }
 
-  // 번호식 기본 매대 구역 (1번 ~ 18번 + 냉장고/창고/투약매대/이벤트코너/팝업코너)
+  // 번호식 기본 매대 구역 (1번 ~ 18번 + 냉장고/투약매대/이벤트코너/팝업코너 — 창고는 복층 창고 탭으로 통합)
   const BASE_DEFAULT_ZONES = [
     { id: 'ZONE_1', name: '1번 구역', icon: 'fa-hashtag', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
     { id: 'ZONE_2', name: '2번 구역', icon: 'fa-hashtag', color: '#059669', bg: '#f0fdf4', border: '#86efac' },
@@ -56,7 +56,6 @@ window.MedicineLocationModule = (function () {
     { id: 'ZONE_17', name: '17번 구역', icon: 'fa-hashtag', color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' },
     { id: 'ZONE_18', name: '18번 구역', icon: 'fa-hashtag', color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
     { id: 'ZONE_REF', name: '❄️ 냉장고', icon: 'fa-snowflake', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-    { id: 'ZONE_STORAGE', name: '📦 창고', icon: 'fa-boxes-stacked', color: '#dc2626', bg: '#fff1f2', border: '#fecdd3' },
     { id: 'ZONE_DISPENSE', name: '💊 투약매대', icon: 'fa-prescription-bottle-medical', color: '#1d4ed8', bg: '#dbeafe', border: '#93c5fd' },
     { id: 'ZONE_EVENT', name: '🎉 이벤트코너', icon: 'fa-gift', color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
     { id: 'ZONE_POPUP', name: '✨ 팝업코너', icon: 'fa-star', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
@@ -75,7 +74,7 @@ window.MedicineLocationModule = (function () {
 
   function isMezzanineItem(item) {
     if (!item) return false;
-    return item.storageType === 'MEZZANINE' || String(item.zoneId || '').startsWith('MEZZ_');
+    return item.storageType === 'MEZZANINE' || String(item.zoneId || '').startsWith('MEZZ_') || item.zoneId === 'ZONE_STORAGE';
   }
 
   function getMezzanineZones() {
@@ -112,10 +111,12 @@ window.MedicineLocationModule = (function () {
 
   function getZones() {
     try {
-      const customRaw = localStorage.getItem('mds_custom_med_zones_v2');
+      const customRaw = localStorage.getItem('mds_custom_med_zones_v3');
       if (customRaw) {
         const parsed = JSON.parse(customRaw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter(z => z && z.id !== 'ZONE_STORAGE');
+        }
       }
     } catch (e) {}
     return BASE_DEFAULT_ZONES;
@@ -137,7 +138,7 @@ window.MedicineLocationModule = (function () {
       border: '#bfdbfe'
     });
     try {
-      localStorage.setItem('mds_custom_med_zones_v2', JSON.stringify(zones));
+      localStorage.setItem('mds_custom_med_zones_v3', JSON.stringify(zones));
     } catch (e) {}
     render('module-content');
   }
@@ -178,13 +179,37 @@ window.MedicineLocationModule = (function () {
     return '';
   }
 
+  let _migratedStorageToMezz = false;
+
   function getStorageData() {
     try {
+      let list = [];
       if (window.SheetsSync && typeof window.SheetsSync.getMedicineLocations === 'function') {
-        return window.SheetsSync.getMedicineLocations();
+        list = window.SheetsSync.getMedicineLocations() || [];
+      } else {
+        const raw = localStorage.getItem('mds_medicine_locations_v1');
+        list = raw ? JSON.parse(raw) : [];
       }
-      const raw = localStorage.getItem('mds_medicine_locations_v1') || localStorage.getItem('mds_medicine_locations_v1');
-      return raw ? JSON.parse(raw) : [];
+
+      // 🔄 기존 1층 '창고(ZONE_STORAGE)' 등록 품목은 모두 복층 창고(짝/박스) 탭으로 자동 이관
+      let changed = false;
+      list.forEach(item => {
+        if (item && (item.zoneId === 'ZONE_STORAGE' || (!item.storageType && String(item.zoneName || '').includes('창고')))) {
+          item.storageType = 'MEZZANINE';
+          item.zoneId = 'MEZZ_1';
+          item.zoneName = '복층 1번 렉';
+          if (item.stockQty === undefined || item.stockQty === null || item.stockQty === 0) item.stockQty = 1;
+          if (!item.stockUnit) item.stockUnit = '박스';
+          changed = true;
+        }
+      });
+
+      if (changed && !_migratedStorageToMezz) {
+        _migratedStorageToMezz = true;
+        saveStorageData(list);
+      }
+
+      return list;
     } catch (e) {
       return [];
     }
@@ -490,7 +515,7 @@ window.MedicineLocationModule = (function () {
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                 <button type="button" id="med-storage-floor1-btn" onclick="MedicineLocationModule.setModalStorageType('FLOOR1')" style="padding:9px 10px; border-radius:10px; font-size:12.5px; font-weight:800; border:2px solid #2563eb; background:#eff6ff; color:#1d4ed8; cursor:pointer; text-align:center; transition:all 0.15s;">
-                  🏪 1층 매대 위치<br><span style="font-size:10.5px; font-weight:600; opacity:0.85;">(1~18번·냉장고·창고 등)</span>
+                  🏪 1층 매대 위치<br><span style="font-size:10.5px; font-weight:600; opacity:0.85;">(1~18번·냉장고·투약·이벤트)</span>
                 </button>
                 <button type="button" id="med-storage-mezz-btn" onclick="MedicineLocationModule.setModalStorageType('MEZZANINE')" style="padding:9px 10px; border-radius:10px; font-size:12.5px; font-weight:800; border:1.5px solid #cbd5e1; background:#ffffff; color:#64748b; cursor:pointer; text-align:center; transition:all 0.15s;">
                   🏗️ 복층 창고 (짝/박스)<br><span style="font-size:10.5px; font-weight:600; opacity:0.85;">(대량사입·박스 재고)</span>
