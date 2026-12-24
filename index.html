@@ -64,7 +64,7 @@
     // ⚡ 안전 버전 관리 (무한 루프 방지 & 정상 배포 연동)
     (function safeVersionTracker() {
       try {
-        var CURRENT_CLIENT_VERSION = "v7.001";
+        var CURRENT_CLIENT_VERSION = "v7.003";
         localStorage.setItem('mds_client_version', CURRENT_CLIENT_VERSION);
       } catch(e) {}
     })();
@@ -99,7 +99,7 @@
           <h1>365메디스타약국</h1>
           <div class="brand-sub-row">
             <p class="brand-subtitle">HR / OPS PLATFORM</p>
-            <span id="app-version-badge" class="badge badge-success brand-ver-pill">v7.001</span>
+            <span id="app-version-badge" class="badge badge-success brand-ver-pill">v7.003</span>
           </div>
         </div>
         <button class="drawer-close-mobile-btn" onclick="App.closeDrawer()">&times;</button>
@@ -736,7 +736,7 @@
   <script src="approval-module.js?v=20261115_002"></script>
   <script src="rules-module.js?v=20261219_002"></script>
   <script src="daily-briefing-widget.js?v=20261115_002"></script>
-  <script src="app.js?v=20261224_001"></script>
+  <script src="app.js?v=20261225_001"></script>
 
 </body>
 </html>

@@ -1,10 +1,26 @@
 {
-  "version": "v7.002",
-  "displayVersion": "v7.002",
-  "name": "🔢 스마트 알약 카운터 300정 카운트 상한선 전면 해제 & 1,000정+ 초고밀도 대량 카운팅(2x2·3x3 다중 분할 타일링·호스트 이중화·토큰 8배 확장) 업그레이드",
-  "buildTime": 1795749720000,
-  "updatedAt": "2026-11-27 12:22",
+  "version": "v7.003",
+  "displayVersion": "v7.003",
+  "name": "💵 약국장 전용 [급여 정산 & 세무사] 독립 탭 신설 · 일용직 급여명세서 1:1 메일 발송 · 복층 창고 통합 · 모바일 자동 업데이트 강화",
+  "buildTime": 1798124700000,
+  "updatedAt": "2026-12-25 00:05",
   "history": [
+    {
+      "version": "v7.003",
+      "updatedAt": "2026-12-25 00:05",
+      "files": [
+        "app.js",
+        "schedule-module.js",
+        "staff-directory-module.js",
+        "medicine-location-module.js",
+        "annual-leave-module.js",
+        "labor-calculator.js",
+        "index.html",
+        "version.json",
+        "프롬프트 마스터.txt"
+      ],
+      "summary": "약국장 전용 [급여 정산 & 세무사] 독립 탭 분리, 직원 명부 [일용직] 구분 및 일용직 급여명세서 1:1 이메일 발송(로그인 화면 숨김), 김배영(일용직/주15시간 미만) 연차·전자서명 제외, 입사예정일(-1일) 0일 정상 표기, 마스터 스케줄 미제출에서 예비인력·일용직 제외, 1층 창고 제거 및 복층 창고 자동 이관, 모바일 PWA 캐시 강제 돌파 자동 업데이트 적용"
+    },
     {
       "version": "v7.002",
       "updatedAt": "2026-11-27 12:22",

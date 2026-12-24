@@ -2498,9 +2498,10 @@ function writeSheetData(sheet, dataList) {
           }
           if (storedVersion !== data.version) {
             localStorage.setItem('mds_app_version', data.version);
-            console.log("🚀 새 버전 배포 감지 - 즉시 최신화 새로고침:", data.version);
+            console.log("🚀 새 버전 배포 감지 - 모바일 PWA 캐시 강제 돌파 최신화:", data.version);
             if (window.location) {
-              window.location.reload(true);
+              const cleanUrl = window.location.protocol + '//' + window.location.host + window.location.pathname + '?v=' + Date.now();
+              window.location.replace(cleanUrl);
             }
           }
         }
