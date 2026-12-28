@@ -534,7 +534,7 @@ window.AnnualLeaveModule = (function () {
       `}
 
       <!-- 2. 📅 월간 연차신청 달력 현황 (7열 독립 반응형 그리드 탑재) -->
-      <div class="card-section mb-5" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:20px; padding:24px; box-shadow:0 4px 18px rgba(15,23,42,0.03);">
+      <div class="card-section schedule-calendar-card mb-5" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:20px; padding:24px; box-shadow:0 4px 18px rgba(15,23,42,0.03);">
         <div class="section-title-bar flex-between flex-wrap gap-2 mb-4 pb-3 border-bottom">
           <div>
             <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;"><i class="far fa-calendar-alt text-warning me-2"></i>월간 연차신청 달력 현황 (${currentCalYear}년 ${currentCalMonth}월)</h3>

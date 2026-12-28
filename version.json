@@ -1,10 +1,22 @@
 {
-  "version": "v7.004",
-  "displayVersion": "v7.004",
-  "name": "📅 모바일 월간 근무 스케줄 달력 토요일(7번째 열) 잘림 완전 해결 (7열 minmax(0, 1fr) 균등 고정)",
-  "buildTime": 1798419900000,
-  "updatedAt": "2026-12-28 10:05",
+  "version": "v7.005",
+  "displayVersion": "v7.005",
+  "name": "🌴 연차대장 달력도 모바일 7열(일~토) 전 기기 잘림 방지 동일 적용",
+  "buildTime": 1798420900000,
+  "updatedAt": "2026-12-28 10:22",
   "history": [
+    {
+      "version": "v7.005",
+      "updatedAt": "2026-12-28 10:22",
+      "files": [
+        "styles.css",
+        "annual-leave-module.js",
+        "index.html",
+        "version.json",
+        "프롬프트 마스터.txt"
+      ],
+      "summary": "연차대장 달력(.leave-calendar-grid)에도 월간 근무 스케줄 달력과 동일하게 셀/배지 min-width: 0, max-width: 100%, 카드 좌우 여백 슬림화(.schedule-calendar-card)를 적용하여 모든 스마트폰 기기에서 일~토 7열 전체가 잘림 없이 표시되도록 통일"
+    },
     {
       "version": "v7.004",
       "updatedAt": "2026-12-28 10:05",

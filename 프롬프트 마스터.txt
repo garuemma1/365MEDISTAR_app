@@ -1284,7 +1284,7 @@
 
 
 ---
-제 205 조 [📅 모바일 월간 근무 스케줄 달력 7열(일~토) 잘림 방지 영구 기준 (`styles.css`, `schedule-module.js`)]
+제 205 조 [📅 모바일 월간 근무 스케줄 & 연차대장 달력 7열(일~토) 전 기기 잘림 방지 영구 기준 (`styles.css`, `schedule-module.js`, `annual-leave-module.js`)]
 
-- 모바일(`@media (max-width: 768px)`) 월간 근무 스케줄 달력(`.roster-image1-calendar`)은 반드시 **`grid-template-columns: repeat(7, minmax(0, 1fr)) !important;`**를 유지한다. (`repeat(7, 1fr)` 사용 시 긴 근무시간 배지 `(09:30-19:30)`로 인해 칸이 팽창하여 토요일 열이 잘리는 현상이 발생하므로 사용 금지)
-- `.img1-cal-cell`과 `.img1-staff-pill`에 `min-width: 0 !important; max-width: 100% !important; overflow: hidden !important;`을 적용하고, 달력 외부 카드(`.schedule-calendar-card`)의 모바일 좌우 여백을 `padding: 12px 6px !important;`으로 슬림화하여 360px 스마트폰 화면에서도 **일~토 7열 전체가 좌우 잘림 없이 한 화면에 100% 표시**되도록 보장한다.
+- 모바일(`@media (max-width: 768px)`) 월간 근무 스케줄 달력(`.roster-image1-calendar`)과 연차대장 달력(`.leave-calendar-grid`) 모두 반드시 **`grid-template-columns: repeat(7, minmax(0, 1fr)) !important;`**를 유지한다. (`repeat(7, 1fr)` 사용 시 긴 배지 텍스트로 인해 칸이 팽창하여 토요일 열이 잘리는 현상이 발생하므로 사용 금지)
+- `.img1-cal-cell`·`.img1-staff-pill` 및 `.cal-day-cell`·`.cal-leave-badge` 모두에 `min-width: 0 !important; max-width: 100% !important; overflow: hidden !important;`을 적용하고, 두 달력 외부 카드(`.schedule-calendar-card`)의 모바일 좌우 여백을 `padding: 12px 6px !important;`으로 슬림화하여 360px 스마트폰을 포함한 모든 기기에서 **일~토 7열 전체가 좌우 잘림 없이 한 화면에 100% 표시**되도록 보장한다.

@@ -1540,11 +1540,14 @@ body[data-theme="dark"] .notice-search-box input {
     padding: 6px 1px !important;
     font-size: 11px !important;
     font-weight: 800 !important;
+    min-width: 0 !important;
   }
 
   .cal-day-cell {
     padding: 3px 1px !important;
     min-height: 75px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
   }
 
   .cal-day-top {
@@ -1564,6 +1567,8 @@ body[data-theme="dark"] .notice-search-box input {
 
   .cal-leave-items {
     gap: 2px !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
 
   .cal-leave-badge {
@@ -1578,6 +1583,10 @@ body[data-theme="dark"] .notice-search-box input {
     text-align: center !important;
     white-space: nowrap !important;
     overflow: hidden !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 
   .leave-emp-name {
