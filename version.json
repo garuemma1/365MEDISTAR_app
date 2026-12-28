@@ -1,10 +1,22 @@
 {
-  "version": "v7.003",
-  "displayVersion": "v7.003",
-  "name": "💵 약국장 전용 [급여 정산 & 세무사] 독립 탭 신설 · 일용직 급여명세서 1:1 메일 발송 · 복층 창고 통합 · 모바일 자동 업데이트 강화",
-  "buildTime": 1798124700000,
-  "updatedAt": "2026-12-25 00:05",
+  "version": "v7.004",
+  "displayVersion": "v7.004",
+  "name": "📅 모바일 월간 근무 스케줄 달력 토요일(7번째 열) 잘림 완전 해결 (7열 minmax(0, 1fr) 균등 고정)",
+  "buildTime": 1798419900000,
+  "updatedAt": "2026-12-28 10:05",
   "history": [
+    {
+      "version": "v7.004",
+      "updatedAt": "2026-12-28 10:05",
+      "files": [
+        "styles.css",
+        "schedule-module.js",
+        "index.html",
+        "version.json",
+        "프롬프트 마스터.txt"
+      ],
+      "summary": "모바일(@media max-width: 768px) 월간 근무 스케줄 달력의 grid-template-columns를 repeat(7, minmax(0, 1fr))로 교정하고 셀/배지 min-width: 0 및 카드 좌우 패딩 축소(.schedule-calendar-card)를 적용하여 360px 스마트폰에서도 일~토 7열 전체가 잘림 없이 한 화면에 표시되도록 수정"
+    },
     {
       "version": "v7.003",
       "updatedAt": "2026-12-25 00:05",

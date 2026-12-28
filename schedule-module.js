@@ -444,7 +444,7 @@ window.ScheduleModule = (function () {
       </div>
 <!-- 📅 🚨[위치 변경됨] 월간 근무스케줄 달력 영역 (결재 현황 바로 아래) -->
       ${showCalendar ? `
-        <div class="card-section mb-4" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:24px; padding:24px; box-shadow:0 12px 35px rgba(15,23,42,0.08);">
+        <div class="card-section schedule-calendar-card mb-4" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:24px; padding:24px; box-shadow:0 12px 35px rgba(15,23,42,0.08);">
           <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
             <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin:0;">
               <i class="fas fa-calendar-alt text-success me-2"></i> ${currentMonth}월 전체 팀원 근무 스케줄 현황

@@ -1430,6 +1430,11 @@ body[data-theme="dark"] .notice-search-box input {
   .snav-left, .snav-right { justify-content: space-between; width: 100%; }
 
   /* 모바일 화면 7열(일~토) 100% 한눈 핏 최적화 (토요일 잘림 전면 방지) */
+  .schedule-calendar-card {
+    padding: 12px 6px !important;
+    border-radius: 16px !important;
+  }
+
   .calendar-scroll-wrapper {
     overflow-x: hidden !important;
     padding: 2px !important;
@@ -1438,7 +1443,7 @@ body[data-theme="dark"] .notice-search-box input {
   .roster-image1-calendar {
     min-width: 0 !important;
     width: 100% !important;
-    grid-template-columns: repeat(7, 1fr) !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
     gap: 1px !important;
   }
 
@@ -1446,11 +1451,14 @@ body[data-theme="dark"] .notice-search-box input {
     padding: 6px 1px !important;
     font-size: 11px !important;
     font-weight: 800 !important;
+    min-width: 0 !important;
   }
 
   .img1-cal-cell {
     padding: 3px 1px !important;
     min-height: 85px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
   }
 
   .img1-day-top {
@@ -1470,11 +1478,13 @@ body[data-theme="dark"] .notice-search-box input {
 
   .img1-staff-badge-stack {
     gap: 2px !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
 
   .img1-staff-pill {
     padding: 2px 1px !important;
-    font-size: 9.5px !important;
+    font-size: 9px !important;
     border-radius: 4px !important;
     flex-direction: column !important;
     align-items: center !important;
@@ -1484,19 +1494,27 @@ body[data-theme="dark"] .notice-search-box input {
     text-align: center !important;
     white-space: nowrap !important;
     overflow: hidden !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 
   .pill-name {
-    font-size: 9.5px !important;
+    font-size: 9px !important;
     font-weight: 800 !important;
-    letter-spacing: -0.5px !important;
+    letter-spacing: -0.6px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
   }
 
   .pill-time-tag {
-    font-size: 8px !important;
+    font-size: 7.5px !important;
     font-weight: 600 !important;
     opacity: 0.95 !important;
-    letter-spacing: -0.5px !important;
+    letter-spacing: -0.6px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
   }
 
   .img1-add-btn {
