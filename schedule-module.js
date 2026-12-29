@@ -22,8 +22,10 @@ window.ScheduleModule = (function () {
   }
 
   const DYNAMIC_COLOR_PALETTE = [
-    'badge-black', 'badge-blue', 'badge-purple', 'badge-orange',
-    'badge-teal', 'badge-red', 'badge-green', 'badge-gold', 'badge-pink', 'badge-indigo'
+    'badge-emerald', 'badge-crimson', 'badge-navy', 'badge-coral',
+    'badge-olive', 'badge-slate', 'badge-magenta', 'badge-brown',
+    'badge-teal', 'badge-indigo', 'badge-pink', 'badge-gold',
+    'badge-blue', 'badge-purple', 'badge-orange', 'badge-green', 'badge-red', 'badge-black'
   ];
 
   const PREDEFINED_COLOR_MAP = {
@@ -36,12 +38,27 @@ window.ScheduleModule = (function () {
     '김배영': 'badge-pink',
     '이정은': 'badge-gold',
     '이성은': 'badge-green',
-    '최종현': 'badge-red'
+    '최종현': 'badge-red',
+    '이소연': 'badge-olive',
+    '김교환': 'badge-slate',
+    '김민정': 'badge-magenta',
+    '전명순': 'badge-brown'
   };
 
   function getStaffColorClass(name, idx) {
     if (PREDEFINED_COLOR_MAP[name]) return PREDEFINED_COLOR_MAP[name];
-    return DYNAMIC_COLOR_PALETTE[idx % DYNAMIC_COLOR_PALETTE.length];
+    // 신규 입사자도 기존 14인 색상과 겹치지 않도록 미사용 색상 풀에서 우선 배정
+    let hash = 0;
+    const str = String(name || '');
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    const baseIdx = Math.abs(hash + (Number(idx) || 0));
+    const reserved = new Set(Object.values(PREDEFINED_COLOR_MAP));
+    const freePool = DYNAMIC_COLOR_PALETTE.filter(c => !reserved.has(c));
+    if (freePool.length > 0) return freePool[baseIdx % freePool.length];
+    return DYNAMIC_COLOR_PALETTE[baseIdx % DYNAMIC_COLOR_PALETTE.length];
   }
 
   function formatShiftShortTime(shift, startTime, endTime) {
