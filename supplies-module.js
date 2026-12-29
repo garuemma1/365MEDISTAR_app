@@ -66,8 +66,8 @@ window.SuppliesModule = (function () {
           </div>
         </div>
 
-        <!-- KPI 통계 카운터 카드 (2x2 모바일 / 4x1 PC 적응형 - 클릭 시 필터 토글) -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+        <!-- KPI 통계 카운터 카드 (3칸 균등 배치 - 클릭 시 필터 토글) -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
           <div onclick="SuppliesModule.setStatusFilter('PENDING')" class="bg-amber-500/10 border ${statusFilter === 'PENDING' && activeTab === 'requests' ? 'border-amber-500 ring-2 ring-amber-500/40' : 'border-amber-500/30'} rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between cursor-pointer hover:bg-amber-500/15 transition">
             <div>
               <div class="text-[11px] sm:text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
@@ -104,16 +104,6 @@ window.SuppliesModule = (function () {
             </div>
             <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-sm sm:text-lg font-bold">
               ✅
-            </div>
-          </div>
-
-          <div onclick="SuppliesModule.setStatusFilter('ALL')" class="bg-slate-500/10 border ${statusFilter === 'ALL' && activeTab === 'requests' ? 'border-slate-500 ring-2 ring-slate-400/30' : 'border-slate-300 dark:border-slate-700'} rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between cursor-pointer hover:bg-slate-500/15 transition">
-            <div>
-              <div class="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">이번 달 집계 금액</div>
-              <div class="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">₩${(totalOrderedPrice + totalCompletedPrice).toLocaleString()}</div>
-            </div>
-            <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 text-sm sm:text-lg font-bold">
-              💳
             </div>
           </div>
         </div>
@@ -360,13 +350,9 @@ window.SuppliesModule = (function () {
               <span class="text-slate-400">주문처:</span>
               <strong class="text-slate-700 dark:text-slate-200">${escapeHTML(item.vendor || '미지정 (확정 시 입력)')}</strong>
             </div>
-            <div>
-              <span class="text-slate-400">예상/실제금액:</span>
-              <strong class="text-emerald-600 dark:text-emerald-400 font-bold">₩${(item.actualPrice || item.estimatedPrice || 0).toLocaleString()}</strong>
+            <div class="text-[10px] text-slate-400">
+              신청일시: ${item.createdAt || '방금 전'}
             </div>
-          </div>
-          <div class="text-[10px] text-slate-400 text-right">
-            신청일시: ${item.createdAt || '방금 전'}
           </div>
         </div>
 
@@ -500,7 +486,6 @@ window.SuppliesModule = (function () {
               <div>
                 <div class="flex items-center justify-between gap-1 mb-1.5">
                   ${renderCategoryBadge(p.category)}
-                  <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">₩${(p.estimatedPrice || 0).toLocaleString()}</span>
                 </div>
                 <h4 class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHTML(p.itemName)}</h4>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHTML(p.memo || '주요 구매처: ' + (p.defaultVendor || '도매몰'))}</p>
@@ -559,7 +544,7 @@ window.SuppliesModule = (function () {
               <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">자주 쓰는 품목 빠른 선택 (선택 시 자동 채움)</label>
               <select id="sup-req-preset-select" onchange="SuppliesModule.applyPresetToForm(this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium">
                 <option value="">-- 직접 입력 또는 아래 카탈로그에서 선택 --</option>
-                ${presets.map(p => `<option value="${p.id}">${p.itemName} (${p.category} / ₩${(p.estimatedPrice||0).toLocaleString()})</option>`).join('')}
+                ${presets.map(p => `<option value="${p.id}">${p.itemName} (${p.category}${p.defaultVendor ? ' / ' + p.defaultVendor : ''})</option>`).join('')}
               </select>
             </div>
 
@@ -654,11 +639,6 @@ window.SuppliesModule = (function () {
             <div class="form-group">
               <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">실제 주문처 (도매상 / 인쇄소 / 쇼핑몰) <span class="text-rose-500">*</span></label>
               <input type="text" id="sup-confirm-vendor" required placeholder="예: 조은봉투 인쇄소, 드림오피스 몰" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
-            </div>
-
-            <div class="form-group">
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">실제 결제/주문 금액 (원) <span class="text-rose-500">*</span></label>
-              <input type="number" id="sup-confirm-price" required min="0" step="100" placeholder="예: 120000" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-emerald-600">
             </div>
 
             <div class="modal-footer flex items-center justify-end gap-2 pt-3">
@@ -793,16 +773,9 @@ window.SuppliesModule = (function () {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="form-group">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">주요 구매처</label>
-                <input type="text" id="sup-preset-vendor" placeholder="조은봉투" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium">
-              </div>
-
-              <div class="form-group">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">예상 단가(원)</label>
-                <input type="number" id="sup-preset-price" placeholder="120000" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold">
-              </div>
+            <div class="form-group">
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">주요 구매처</label>
+              <input type="text" id="sup-preset-vendor" placeholder="조은봉투" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium">
             </div>
 
             <div class="form-group">
@@ -899,16 +872,9 @@ window.SuppliesModule = (function () {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="form-group">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">실제 결제/주문 금액 (원)</label>
-                <input type="number" id="sup-edit-price" min="0" step="10" placeholder="예: 120000" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-emerald-600">
-              </div>
-
-              <div class="form-group">
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">입고 완료일 (입고완료 시)</label>
-                <input type="text" id="sup-edit-completed-date" placeholder="예: 2026-10-19" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 dark:text-white">
-              </div>
+            <div class="form-group">
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">입고 완료일 (입고완료 시)</label>
+              <input type="text" id="sup-edit-completed-date" placeholder="예: 2026-10-19" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 dark:text-white">
             </div>
 
             <div class="form-group">
@@ -1345,7 +1311,7 @@ window.SuppliesModule = (function () {
 
     if (idEl) idEl.value = target.id;
     if (summaryEl) summaryEl.innerText = `📦 ${target.itemName} (${target.qty}${target.unit || '개'})`;
-    if (detailsEl) detailsEl.innerText = `주문처: ${target.vendor || '미지정'} · 결제금액: ₩${(target.actualPrice || target.estimatedPrice || 0).toLocaleString()}`;
+    if (detailsEl) detailsEl.innerText = `주문처: ${target.vendor || '미지정'}`;
     const titleEl = document.getElementById('sup-complete-modal-title');
     if (titleEl) {
       titleEl.textContent = target.status === 'COMPLETED' ? '입고 물품 보관 위치 & 사진 등록/수정' : '약국 소모품 입고 완료 & 보관 위치 등록';
@@ -1474,7 +1440,8 @@ window.SuppliesModule = (function () {
     const unit = document.getElementById('sup-edit-unit').value.trim() || '개';
     const applicantName = document.getElementById('sup-edit-applicant').value.trim() || '직원';
     const vendor = document.getElementById('sup-edit-vendor').value.trim();
-    const price = Math.max(0, Number(document.getElementById('sup-edit-price').value) || 0);
+    const editPriceEl = document.getElementById('sup-edit-price');
+    const price = editPriceEl ? Math.max(0, Number(editPriceEl.value) || 0) : 0;
     const completedAt = document.getElementById('sup-edit-completed-date').value.trim();
     const memo = document.getElementById('sup-edit-memo').value.trim();
     const locEl = document.getElementById('sup-edit-location');
@@ -1613,7 +1580,8 @@ window.SuppliesModule = (function () {
     const category = document.getElementById('sup-preset-cat').value;
     const unit = document.getElementById('sup-preset-unit').value.trim() || '상자';
     const vendor = document.getElementById('sup-preset-vendor').value.trim() || '도매몰';
-    const price = Number(document.getElementById('sup-preset-price').value) || 0;
+    const presetPriceEl = document.getElementById('sup-preset-price');
+    const price = presetPriceEl ? (Number(presetPriceEl.value) || 0) : 0;
     const memo = document.getElementById('sup-preset-memo').value.trim();
 
     if (!name) return;
