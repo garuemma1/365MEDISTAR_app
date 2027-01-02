@@ -1013,7 +1013,8 @@ window.App = (function () {
       String(currUser.position || '').includes('일용') ||
       String(currUser.memo || '').includes('일용직') ||
       currUser.payType === 'HOURLY' ||
-      currUser.name === '김배영'
+      currUser.name === '김배영' ||
+      currUser.name === '이정은'
     );
 
     if (isDirector || (!isExcludedFromAnnualLeave && allowed.includes('annual-leave-module'))) {
@@ -1968,7 +1969,7 @@ window.App = (function () {
         const role = String(e.role || '').trim();
         const pos = String(e.position || '').trim();
         const memo = String(e.memo || '').trim();
-        if (role.includes('약국장') || role.includes('약사') || role.includes('예비') || role.includes('일용') || pos.includes('약사') || pos.includes('일용') || memo.includes('일용직') || e.payType === 'HOURLY' || e.payType === 'DIRECTOR' || e.name === '문성도' || e.name === '김배영') return false;
+        if (role.includes('약국장') || role.includes('약사') || role.includes('예비') || role.includes('일용') || pos.includes('약사') || pos.includes('일용') || memo.includes('일용직') || e.payType === 'HOURLY' || e.payType === 'DIRECTOR' || e.name === '문성도' || e.name === '김배영' || e.name === '이정은') return false;
         return role === '일반직원';
       }).forEach(e => {
         const calc = window.LaborCalculator.calculateStatutoryLeave(e.joinDate);

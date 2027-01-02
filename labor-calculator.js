@@ -188,25 +188,44 @@ window.LaborCalculator = (function () {
   }
 
   /**
-   * 근로기준법 제60조 연차 유급휴가 산정
+   * 근로기준법 제60조 & 제18조 연차 유급휴가 산정 (시간 단위 지원: 주 평균 소정근로시간 비례)
    */
-  function calculateStatutoryLeave(joinDateStr) {
+  function calculateStatutoryLeave(joinDateStr, weeklyHours = 40) {
+    const wkHours = Math.max(15, Math.min(40, Number(weeklyHours) || 40));
+    const ratio = wkHours / 40;
+    const perMonthHours = Math.round(ratio * 8 * 10) / 10;
+
     if (!joinDateStr) {
-      return { totalGranted: 15, years: 1, months: 0, desc: '기본 15일 부여' };
+      const totalGrantedHours = Math.round(15 * ratio * 8 * 10) / 10;
+      return {
+        totalGranted: Math.round((totalGrantedHours / 8) * 100) / 100,
+        totalGrantedHours,
+        weeklyHours: wkHours,
+        perMonthHours,
+        years: 1,
+        months: 0,
+        totalMonths: 12,
+        desc: `기본 ${totalGrantedHours}시간 부여 (주 ${wkHours}h 기준)`,
+        description: `기본 ${totalGrantedHours}시간 부여 (주 ${wkHours}h 기준)`,
+        tenureText: '1년 0개월'
+      };
     }
 
     const today = new Date();
     const joinDate = new Date(joinDateStr);
 
-    // 입사 예정일(미래 날짜)은 음수(-1일) 대신 0일(입사 예정)으로 정상 표기
+    // 입사 예정일(미래 날짜)은 음수(-1일) 대신 0시간(입사 예정)으로 정상 표기
     if (joinDate > today) {
       return {
         totalGranted: 0,
+        totalGrantedHours: 0,
+        weeklyHours: wkHours,
+        perMonthHours,
         years: 0,
         months: 0,
         totalMonths: 0,
-        desc: '입사 예정 (입사 후 1개월 개근 시 1일 발생)',
-        description: '입사 예정 (입사 후 1개월 개근 시 1일 발생)',
+        desc: `입사 예정 (입사 후 1개월 개근 시 ${perMonthHours}시간 발생)`,
+        description: `입사 예정 (입사 후 1개월 개근 시 ${perMonthHours}시간 발생)`,
         tenureText: '입사 예정'
       };
     }
@@ -219,24 +238,31 @@ window.LaborCalculator = (function () {
       months += 12;
     }
 
-    const totalMonths = years * 12 + months;
-    let totalGranted = 0;
+    const totalMonths = Math.max(0, years * 12 + months);
+    let baseDays = 0;
+    let totalGrantedHours = 0;
     let desc = '';
 
     if (years < 1) {
-      totalGranted = Math.min(11, totalMonths);
-      desc = `1년 미만: 1개월 개근 시 1일 발생 (총 ${totalGranted}일)`;
+      baseDays = Math.min(11, totalMonths);
+      totalGrantedHours = Math.round(baseDays * ratio * 8 * 10) / 10;
+      desc = `1년 미만: 월 개근 시 ${perMonthHours}h 발생 (총 ${totalGrantedHours}h · 주${wkHours}h 기준)`;
     } else {
       const extraYears = Math.floor((years - 1) / 2);
-      totalGranted = Math.min(25, 15 + extraYears);
-      desc = `근속 ${years}년차: 법정 연차 ${totalGranted}일 부여`;
+      baseDays = Math.min(25, 15 + extraYears);
+      totalGrantedHours = Math.round(baseDays * ratio * 8 * 10) / 10;
+      desc = `근속 ${years}년차: ${totalGrantedHours}h 부여 (주${wkHours}h 비례 · 8h=${Math.round((totalGrantedHours / 8) * 10) / 10}일)`;
     }
 
+    const totalGranted = Math.round((totalGrantedHours / 8) * 100) / 100;
     const tenureText = years > 0 ? `${years}년 ${months}개월` : `${months}개월`;
     const description = desc;
 
     return {
       totalGranted,
+      totalGrantedHours,
+      weeklyHours: wkHours,
+      perMonthHours,
       years,
       months,
       totalMonths,
