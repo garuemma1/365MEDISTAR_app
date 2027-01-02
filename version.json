@@ -1,10 +1,22 @@
 {
-  "version": "v7.008",
-  "displayVersion": "v7.008",
-  "name": "⏱️ 일반직원 연차대장 시간 단위 전면 개편 (이소연·김교환·김제희·김민정 4인 주평균 비례 산정 & 스케줄 시간 자동 연동)",
-  "buildTime": 1798854300000,
-  "updatedAt": "2027-01-02 10:46",
+  "version": "v7.009",
+  "displayVersion": "v7.009",
+  "name": "⏱️ 시간 단위 연차대장 소수점 전면 절삭(정수 시간 표기) 적용",
+  "buildTime": 1798854500000,
+  "updatedAt": "2027-01-02 10:49",
   "history": [
+    {
+      "version": "v7.009",
+      "updatedAt": "2027-01-02 10:49",
+      "files": [
+        "labor-calculator.js",
+        "annual-leave-module.js",
+        "index.html",
+        "version.json",
+        "프롬프트 마스터.txt"
+      ],
+      "summary": "연차대장 주 평균 시간(이소연 37h, 김교환 40h, 김제희 38h, 김민정 40h), 발생/사용/잔여 연차 시간 및 환산 일수, 스케줄 자동 불러오기 시간 모두 소수점 절삭(Math.floor) 정수 표기로 통일"
+    },
     {
       "version": "v7.008",
       "updatedAt": "2027-01-02 10:46",

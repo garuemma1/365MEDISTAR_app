@@ -64,35 +64,29 @@ window.AnnualLeaveModule = (function () {
     const isCurrUserRegularStaff = isRegularStaff(currUser);
     const canApplyLeave = isDirector || isCurrUserRegularStaff;
 
-    // ⏱️ 직원별 기본 주 평균 소정근로시간 (법정 상한 40h 기준)
+    // ⏱️ 직원별 기본 주 평균 소정근로시간 (소수점 절삭 · 법정 상한 40h 기준)
     const DEFAULT_WEEKLY_HOURS_MAP = {
-      '이소연': 37.7,
+      '이소연': 37,
       '김교환': 40,
-      '김제희': 38.2,
+      '김제희': 38,
       '김민정': 40
     };
     const getEmpWeeklyHours = (e) => {
       if (!e) return 40;
       if (e.weeklyHours !== undefined && e.weeklyHours !== null && !isNaN(Number(e.weeklyHours))) {
-        return Math.min(40, Math.max(15, Number(e.weeklyHours)));
+        return Math.min(40, Math.max(15, Math.floor(Number(e.weeklyHours))));
       }
       return DEFAULT_WEEKLY_HOURS_MAP[e.name] || 40;
     };
 
-    // 약국장용 전체 대장 집계 (시간 단위 기준)
-    const fmtHours = (h) => {
-      const n = Math.round((Number(h) || 0) * 10) / 10;
-      return Number.isInteger(n) ? `${n}시간` : `${n}시간`;
-    };
-    const fmtDaysEquiv = (h) => {
-      const d = Math.round(((Number(h) || 0) / 8) * 10) / 10;
-      return `${d}일`;
-    };
-    const totalGrantedHoursSum = Math.round(targetEmployees.reduce((sum, e) => {
+    // 약국장용 전체 대장 집계 (시간 단위 · 소수점 절삭)
+    const fmtHours = (h) => `${Math.floor(Number(h) || 0)}시간`;
+    const fmtDaysEquiv = (h) => `${Math.floor((Number(h) || 0) / 8)}일`;
+    const totalGrantedHoursSum = Math.floor(targetEmployees.reduce((sum, e) => {
       const calc = window.LaborCalculator.calculateStatutoryLeave(e.joinDate, getEmpWeeklyHours(e));
       return sum + (calc.totalGrantedHours !== undefined ? calc.totalGrantedHours : (calc.totalGranted * 8));
-    }, 0) * 10) / 10;
-    const totalUsedHoursSum = Math.round(targetEmployees.reduce((sum, e) => sum + ((e.usedLeave || 0) * 8), 0) * 10) / 10;
+    }, 0));
+    const totalUsedHoursSum = Math.floor(targetEmployees.reduce((sum, e) => sum + ((e.usedLeave || 0) * 8), 0));
     const getLeaveMs = (r) => {
       if (r.createdAt) {
         if (typeof r.createdAt === 'number') return r.createdAt;
@@ -116,9 +110,9 @@ window.AnnualLeaveModule = (function () {
     const myCalc = (isCurrUserRegularStaff && myEmp && myEmp.joinDate)
       ? window.LaborCalculator.calculateStatutoryLeave(myEmp.joinDate, getEmpWeeklyHours(myEmp))
       : { totalGranted: 0, totalGrantedHours: 0, weeklyHours: 40, tenureText: '해당없음 (시급제/예비)', description: '일반직원(월급제) 전용 연차대장' };
-    const myGrantedHours = myCalc.totalGrantedHours !== undefined ? myCalc.totalGrantedHours : (myCalc.totalGranted * 8);
-    const myUsedHours = Math.round(((isCurrUserRegularStaff && myEmp) ? ((myEmp.usedLeave || 0) * 8) : 0) * 10) / 10;
-    const myRemainingHours = Math.max(0, Math.round((myGrantedHours - myUsedHours) * 10) / 10);
+    const myGrantedHours = Math.floor(myCalc.totalGrantedHours !== undefined ? myCalc.totalGrantedHours : (myCalc.totalGranted * 8));
+    const myUsedHours = Math.floor((isCurrUserRegularStaff && myEmp) ? ((myEmp.usedLeave || 0) * 8) : 0);
+    const myRemainingHours = Math.max(0, myGrantedHours - myUsedHours);
     const myPendingCount = myLeaveRequests.filter(r => r.status === 'PENDING').length;
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -198,10 +192,10 @@ window.AnnualLeaveModule = (function () {
               <div class="col-md-6">
                 <label class="form-label font-bold" style="font-size:13.5px; color:#334155; margin-bottom:6px;">
                   <i class="fas fa-stopwatch text-emerald me-1"></i> 차감 연차 시간 (시간 단위)
-                  <span id="inline-leave-hours-equiv" style="font-size:11.5px; color:#059669; font-weight:700; margin-left:6px;">(= 1.0일 환산)</span>
+                  <span id="inline-leave-hours-equiv" style="font-size:11.5px; color:#059669; font-weight:700; margin-left:6px;">(= 1일 환산)</span>
                 </label>
                 <div class="d-flex gap-2 align-items-center">
-                  <input type="number" id="inline-leave-hours" class="form-control font-bold" value="8" min="0.5" max="240" step="0.5" required oninput="AnnualLeaveModule.updateLeaveHoursHint()" style="border-radius:12px; padding:11px 14px; border:1.5px solid #cbd5e1; background:#ffffff; font-size:15px; color:#0f172a; max-width:130px; text-align:right; font-family:'Outfit',sans-serif;">
+                  <input type="number" id="inline-leave-hours" class="form-control font-bold" value="8" min="1" max="240" step="1" required oninput="AnnualLeaveModule.updateLeaveHoursHint()" style="border-radius:12px; padding:11px 14px; border:1.5px solid #cbd5e1; background:#ffffff; font-size:15px; color:#0f172a; max-width:130px; text-align:right; font-family:'Outfit',sans-serif;">
                   <span style="font-weight:800; color:#334155; font-size:14px;">시간</span>
                   <button type="button" class="btn btn-sm font-bold ms-auto" onclick="AnnualLeaveModule.autoFillScheduledHours()" style="background:#eff6ff; color:#1d4ed8; border:1.5px solid #93c5fd; border-radius:10px; padding:8px 12px; font-size:12px; white-space:nowrap;">
                     <i class="fas fa-magic me-1"></i> 해당일 스케줄 시간 불러오기
@@ -459,7 +453,7 @@ window.AnnualLeaveModule = (function () {
                   <tr>
                     <td style="padding:12px 16px;"><strong>${r.type}</strong></td>
                     <td style="padding:12px 16px; text-align:center; font-family:'Outfit',sans-serif; font-weight:700;">${r.startDate} ~ ${r.endDate}</td>
-                    <td style="padding:12px 16px; text-align:center; font-weight:700; color:#059669; font-family:'Outfit',sans-serif;">${r.hoursCount !== undefined ? `${r.hoursCount}시간` : `${Math.round((Number(r.daysCount)||0)*8*10)/10}시간`} <small class="text-muted">(${r.daysCount}일)</small></td>
+                    <td style="padding:12px 16px; text-align:center; font-weight:700; color:#059669; font-family:'Outfit',sans-serif;">${r.hoursCount !== undefined ? `${Math.floor(Number(r.hoursCount) || 0)}시간` : `${Math.floor((Number(r.daysCount)||0)*8)}시간`}</td>
                     <td style="padding:12px 16px; color:#334155;">${r.reason}</td>
                     <td style="padding:12px 16px; text-align:center;">
                       ${r.status === 'APPROVED' ? '<span class="badge bg-success" style="padding:5px 10px; border-radius:12px;"><i class="fas fa-check me-1"></i>승인 완료</span>' : (r.status === 'REJECTED' ? '<span class="badge bg-danger" style="padding:5px 10px; border-radius:12px;"><i class="fas fa-times me-1"></i>반려됨</span>' : '<span class="badge bg-warning text-dark" style="padding:5px 10px; border-radius:12px;"><i class="fas fa-clock me-1"></i>약국장 결재 대기</span>')}
@@ -504,9 +498,9 @@ window.AnnualLeaveModule = (function () {
                 ${targetEmployees.map(emp => {
                   const wkHours = getEmpWeeklyHours(emp);
                   const calc = window.LaborCalculator.calculateStatutoryLeave(emp.joinDate, wkHours);
-                  const grantedH = calc.totalGrantedHours !== undefined ? calc.totalGrantedHours : (calc.totalGranted * 8);
-                  const usedH = Math.round(((emp.usedLeave || 0) * 8) * 10) / 10;
-                  const remainingH = Math.round((grantedH - usedH) * 10) / 10;
+                  const grantedH = Math.floor(calc.totalGrantedHours !== undefined ? calc.totalGrantedHours : (calc.totalGranted * 8));
+                  const usedH = Math.floor((emp.usedLeave || 0) * 8);
+                  const remainingH = grantedH - usedH;
 
                   return `
                     <tr style="border-bottom:1px solid #f1f5f9;">
@@ -516,7 +510,7 @@ window.AnnualLeaveModule = (function () {
                       <td style="padding:12px 12px; text-align:center;"><strong>${calc.tenureText}</strong></td>
                       <td style="padding:10px 8px; text-align:center;">
                         <div class="d-inline-flex align-items-center gap-1">
-                          <input type="number" step="0.1" min="15" max="40" value="${wkHours}" onchange="AnnualLeaveModule.updateWeeklyHours('${emp.id}', this.value)" style="width:66px; text-align:right; border:1.5px solid #cbd5e1; border-radius:8px; padding:4px 6px; font-weight:800; font-size:13px; color:#0f172a; font-family:'Outfit',sans-serif;" title="직원별 주 평균 소정근로시간 (15~40시간)">
+                          <input type="number" step="1" min="15" max="40" value="${wkHours}" onchange="AnnualLeaveModule.updateWeeklyHours('${emp.id}', this.value)" style="width:62px; text-align:right; border:1.5px solid #cbd5e1; border-radius:8px; padding:4px 6px; font-weight:800; font-size:13px; color:#0f172a; font-family:'Outfit',sans-serif;" title="직원별 주 평균 소정근로시간 (15~40시간)">
                           <span style="font-size:12px; font-weight:700; color:#64748b;">h</span>
                         </div>
                       </td>
@@ -843,9 +837,9 @@ window.AnnualLeaveModule = (function () {
     }
 
     const hoursInput = document.getElementById('inline-leave-hours');
-    const hoursCount = hoursInput ? (Math.round((parseFloat(hoursInput.value) || 0) * 10) / 10) : 8;
+    const hoursCount = hoursInput ? Math.floor(parseFloat(hoursInput.value) || 0) : 8;
     if (hoursCount <= 0) {
-      alert('⚠️ 차감할 연차 시간을 0.5시간 이상 입력해 주세요.');
+      alert('⚠️ 차감할 연차 시간을 1시간 이상 입력해 주세요.');
       return;
     }
     const daysCount = Math.round((hoursCount / 8) * 1000) / 1000;
@@ -874,7 +868,7 @@ window.AnnualLeaveModule = (function () {
 
     showInlineLeaveForm = false;
 
-    alert(`🎉 [${target ? target.name : '직원'}] 님의 유급휴가 신청서(${startDate} ~ ${endDate}, 총 ${hoursCount}시간 / ${Math.round((hoursCount / 8) * 10) / 10}일 환산)가 정상 제출되었습니다!\n(약국장 승인 후 연차 대장에 자동 차감 반영됩니다)`);
+    alert(`🎉 [${target ? target.name : '직원'}] 님의 유급휴가 신청서(${startDate} ~ ${endDate}, 총 ${hoursCount}시간)가 정상 제출되었습니다!\n(약국장 승인 후 연차 대장에 자동 차감 반영됩니다)`);
     
     render('module-content');
   }
@@ -1040,7 +1034,7 @@ window.AnnualLeaveModule = (function () {
   function updateWeeklyHours(empId, val) {
     const currUser = window.SheetsSync.getCurrentUser();
     if (!currUser || currUser.role !== '약국장') return;
-    const hours = Math.max(15, Math.min(40, Math.round((parseFloat(val) || 40) * 10) / 10));
+    const hours = Math.max(15, Math.min(40, Math.floor(parseFloat(val) || 40)));
     const emps = window.SheetsSync.getEmployees() || [];
     const target = emps.find(e => e.id === empId);
     if (!target) return;
@@ -1055,9 +1049,9 @@ window.AnnualLeaveModule = (function () {
     const inp = document.getElementById('inline-leave-hours');
     const hint = document.getElementById('inline-leave-hours-equiv');
     const typeEl = document.getElementById('inline-leave-type');
-    const h = inp ? (parseFloat(inp.value) || 0) : 0;
-    const d = Math.round((h / 8) * 100) / 100;
-    if (hint) hint.textContent = `(= ${d}일 환산)`;
+    const h = inp ? Math.floor(parseFloat(inp.value) || 0) : 0;
+    const d = Math.floor(h / 8);
+    if (hint) hint.textContent = d > 0 ? `(= 약 ${d}일 환산)` : `(${h}시간 차감)`;
     if (typeEl) typeEl.value = `연차 (${h}시간)`;
   }
 
@@ -1093,7 +1087,7 @@ window.AnnualLeaveModule = (function () {
         const h = window.LaborCalculator ? window.LaborCalculator.calculateShiftNetHours(r.startTime, r.endTime, r.shift, brk) : 8;
         sumHours += h;
       });
-      sumHours = Math.round(sumHours * 10) / 10;
+      sumHours = Math.floor(sumHours);
       if (sumHours > 0) {
         hoursEl.value = sumHours;
         updateLeaveHoursHint();

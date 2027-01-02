@@ -191,14 +191,14 @@ window.LaborCalculator = (function () {
    * 근로기준법 제60조 & 제18조 연차 유급휴가 산정 (시간 단위 지원: 주 평균 소정근로시간 비례)
    */
   function calculateStatutoryLeave(joinDateStr, weeklyHours = 40) {
-    const wkHours = Math.max(15, Math.min(40, Number(weeklyHours) || 40));
+    const wkHours = Math.max(15, Math.min(40, Math.floor(Number(weeklyHours) || 40)));
     const ratio = wkHours / 40;
-    const perMonthHours = Math.round(ratio * 8 * 10) / 10;
+    const perMonthHours = Math.floor(ratio * 8);
 
     if (!joinDateStr) {
-      const totalGrantedHours = Math.round(15 * ratio * 8 * 10) / 10;
+      const totalGrantedHours = Math.floor(15 * ratio * 8);
       return {
-        totalGranted: Math.round((totalGrantedHours / 8) * 100) / 100,
+        totalGranted: Math.floor(totalGrantedHours / 8),
         totalGrantedHours,
         weeklyHours: wkHours,
         perMonthHours,
@@ -245,16 +245,16 @@ window.LaborCalculator = (function () {
 
     if (years < 1) {
       baseDays = Math.min(11, totalMonths);
-      totalGrantedHours = Math.round(baseDays * ratio * 8 * 10) / 10;
+      totalGrantedHours = Math.floor(baseDays * ratio * 8);
       desc = `1년 미만: 월 개근 시 ${perMonthHours}h 발생 (총 ${totalGrantedHours}h · 주${wkHours}h 기준)`;
     } else {
       const extraYears = Math.floor((years - 1) / 2);
       baseDays = Math.min(25, 15 + extraYears);
-      totalGrantedHours = Math.round(baseDays * ratio * 8 * 10) / 10;
-      desc = `근속 ${years}년차: ${totalGrantedHours}h 부여 (주${wkHours}h 비례 · 8h=${Math.round((totalGrantedHours / 8) * 10) / 10}일)`;
+      totalGrantedHours = Math.floor(baseDays * ratio * 8);
+      desc = `근속 ${years}년차: ${totalGrantedHours}h 부여 (주${wkHours}h 비례 · 약 ${Math.floor(totalGrantedHours / 8)}일)`;
     }
 
-    const totalGranted = Math.round((totalGrantedHours / 8) * 100) / 100;
+    const totalGranted = Math.floor(totalGrantedHours / 8);
     const tenureText = years > 0 ? `${years}년 ${months}개월` : `${months}개월`;
     const description = desc;
 
